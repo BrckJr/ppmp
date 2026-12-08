@@ -1,0 +1,66 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Glob",
+      "Grep",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git branch *)",
+      "Bash(git show *)",
+      "Bash(mvn -f backend/pom.xml test *)",
+      "Bash(mvn -f backend/pom.xml test-compile *)",
+      "Bash(mvn -f backend/pom.xml verify *)",
+      "Bash(npm run lint *)",
+      "Bash(npm run build *)",
+      "Bash(npm run generate:api *)",
+      "Bash(npx tsc *)"
+    ],
+    "ask": [
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git merge *)",
+      "Bash(git push *)",
+      "Bash(gcloud *)",
+      "Bash(supabase *)",
+      "Bash(terraform *)"
+    ],
+    "deny": [
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(./frontend/**/.env*)",
+      "Read(./**/*application-dev.properties)",
+      "Read(./**/*application-prod.properties)",
+      "Read(./secrets/**)",
+      "Read(./**/*service-account*.json)",
+      "Read(./data/private/**)",
+      "Edit(./.env)",
+      "Edit(./.env.*)",
+      "Edit(./frontend/**/.env*)",
+      "Edit(./secrets/**)",
+      "Edit(./**/*service-account*.json)",
+      "Edit(./data/private/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -fd *)",
+      "Bash(rm -rf *)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "file=$(jq -r '.tool_input.file_path // empty'); case \"$file\" in *.ts|*.tsx) cd \"$CLAUDE_PROJECT_DIR/frontend/react\" && npx eslint --fix \"$file\" ;; esac"
+          }
+        ]
+      }
+    ]
+  }
+}
