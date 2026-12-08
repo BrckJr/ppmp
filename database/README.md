@@ -44,12 +44,10 @@ mvn clean compile \
 What this does:
 
 - The liquibase-maven-plugin is bound to the Maven compile phase by the pom.xml. When Maven runs compile, the plugin
-  runs
-  update against the configured database URL and credentials, applying changelogs to the target database.
+  runs update against the configured database URL and credentials, applying changelogs to the target database.
 - Ensure the PostgreSQL instance is running at the provided JDBC URL and the user exists with the given password and
   privileges.
 - For local testing you can use the mentioned local docker run postgres instance or any dev database.
-
 
 ## CI/CD Pipeline
 
