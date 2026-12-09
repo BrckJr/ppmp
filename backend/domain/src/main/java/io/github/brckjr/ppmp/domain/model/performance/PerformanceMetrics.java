@@ -1,15 +1,23 @@
 package io.github.brckjr.ppmp.domain.model.performance;
 
+import io.github.brckjr.ppmp.common.enums.Currency;
+import io.github.brckjr.ppmp.common.enums.ReferenceIndex;
 import io.github.brckjr.ppmp.common.enums.TimeRange;
-import io.github.brckjr.ppmp.domain.model.shared.EquityPoint;
 
+import java.math.BigDecimal;
 import java.util.List;
 
+/** Performance in the selected range; drawdowns and volatility in percent. */
 public record PerformanceMetrics(
-    String benchmarkName,
+    ReferenceIndex benchmark,
     TimeRange timeRange,
-    List<EquityPoint> equityCurve,
+    Currency currency,
+    List<PerformancePoint> equityCurve,
     List<DrawdownPoint> drawdownSeries,
-    List<RollingVolPoint> rollingVol
+    List<RollingVolPoint> rollingVol,
+    BigDecimal portfolioReturnPct,
+    BigDecimal benchmarkReturnPct,
+    boolean benchmarkAvailable,
+    List<String> warnings
 ) {
 }

@@ -1,38 +1,27 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Wallet, TrendingUp, Activity, PiggyBank, Coins, Percent } from "lucide-react";
 import { PieChart, Pie, Cell, ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, AreaChart, Area, Legend } from "recharts";
 import { KpiCard } from "../components/KpiCard";
 import { PageHeader } from "../components/PageHeader";
-import { getApiDashboard } from "../api/generated/sdk.gen";
-import type { DashboardDto } from "../api/generated/types.gen";
-import { formatCurrency, formatPercent } from "../lib/portfolio-data";
+import { DataWarnings } from "../components/DataWarnings";
+import { getApiDashboard } from "../api/generated";
+import { enumLabel, formatCurrency, formatCurrencyCompact, formatPercent } from "../lib/format";
 
 const CHART_COLORS = ["oklch(0.28 0.08 260)", "oklch(0.45 0.12 250)", "oklch(0.58 0.12 245)", "oklch(0.72 0.1 235)", "oklch(0.85 0.06 230)"];
 
 export default function DashboardPage() {
-  const [data, setData] = useState<DashboardDto | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
   useEffect(() => {
     document.title = "Dashboard — Meridian";
-
-    async function loadDashboard() {
-      try {
-        const { data, error } = await getApiDashboard();
-        if (error) throw error;
-        setData(data ?? null);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "Failed to load dashboard");
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadDashboard();
   }, []);
 
-  if (loading) {
+  const dashboard = useQuery({
+    queryKey: ["dashboard"],
+    queryFn: async () => (await getApiDashboard({ throwOnError: true })).data,
+  });
+  const data = dashboard.data;
+
+  if (dashboard.isLoading) {
     return (
       <div className="mx-auto max-w-7xl">
         <PageHeader title="How are you doing today?" subtitle="Loading…" />
@@ -40,13 +29,11 @@ export default function DashboardPage() {
     );
   }
 
-  if (error) {
+  if (dashboard.isError) {
     return (
       <div className="mx-auto max-w-7xl">
         <PageHeader title="How are you doing today?" subtitle="" />
-        <div className="mt-6 rounded-lg border bg-card p-5 text-sm text-destructive">
-          Failed to load dashboard: {error}
-        </div>
+        <div className="mt-6 rounded-lg border bg-card p-5 text-sm text-destructive">The dashboard could not be loaded.</div>
       </div>
     );
   }
@@ -54,9 +41,12 @@ export default function DashboardPage() {
   // Fall back to safe defaults if needed
   const kpis = data?.kpis ?? {};
   const equityCurve = data?.portfolioValueCurve ?? [];
-  const allocationByAssetClass = data?.allocationByAssetClass ?? [];
-  const allocationBySector = data?.allocationBySector ?? [];
-  const allocationByRegion = data?.allocationByRegion ?? [];
+  const currency = data?.currency ?? "EUR";
+  const money = (value: number) => formatCurrency(value, currency);
+  const withLabels = (slices: { name?: string; percentage?: number }[]) => slices.map((slice) => ({ ...slice, name: enumLabel(slice.name) }));
+  const allocationByAssetClass = withLabels(data?.allocationByAssetClass ?? []);
+  const allocationBySector = withLabels(data?.allocationBySector ?? []);
+  const allocationByRegion = withLabels(data?.allocationByRegion ?? []);
 
   const totalValue = kpis.totalPortfolioValue ?? 0;
   const totalReturnPct = kpis.totalPortfolioReturnPct ?? 0;
@@ -68,7 +58,7 @@ export default function DashboardPage() {
   const totalInvested = kpis.totalPortfolioInitialInvested ?? 0;
 
   const cashPct = totalValue > 0 ? (cashPosition / totalValue) * 100 : 0;
-  const regionTotal = allocationByRegion.reduce((s, x) => s + (x.percentage ?? 0), 0);
+  const regionTotal = allocationByRegion.reduce((sum, x) => sum + (x.percentage ?? 0), 0);
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -76,14 +66,15 @@ export default function DashboardPage() {
         title="How are you doing today?"
         subtitle={new Date().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" })}
       />
+      <DataWarnings warnings={data?.warnings} />
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
-        <KpiCard label="Portfolio Value" value={formatCurrency(totalValue)} delta={formatPercent(totalReturnPct)} trend="up" icon={Wallet} />
-        <KpiCard label="Daily P/L" value={formatCurrency(dailyPL)} delta={formatPercent(dailyPLPct)} trend={dailyPL >= 0 ? "up" : "down"} icon={Activity} />
-        <KpiCard label="Total Return" value={formatCurrency(totalGain)} delta={formatPercent(totalReturnPct)} trend="up" icon={TrendingUp} />
-        <KpiCard label="Annualized" value={`${annualizedReturn.toFixed(1)}%`} hint="since inception" icon={Percent} />
-        <KpiCard label="Cash" value={formatCurrency(cashPosition)} hint={`${cashPct.toFixed(1)}% of total`} icon={PiggyBank} />
-        <KpiCard label="Invested" value={formatCurrency(totalInvested)} hint="capital deployed" icon={Coins} />
+        <KpiCard label="Portfolio Value" value={money(totalValue)} delta={formatPercent(totalReturnPct)} trend={totalReturnPct >= 0 ? "up" : "down"} icon={Wallet} />
+        <KpiCard label="Daily P/L" value={money(dailyPL)} delta={formatPercent(dailyPLPct)} trend={dailyPL >= 0 ? "up" : "down"} icon={Activity} />
+        <KpiCard label="Total Return" value={money(totalGain)} delta={formatPercent(totalReturnPct)} trend={totalGain >= 0 ? "up" : "down"} icon={TrendingUp} />
+        <KpiCard label="Annualized" value={`${annualizedReturn.toFixed(1)}%`} hint={`time-weighted, in ${currency}`} icon={Percent} />
+        <KpiCard label="Cash" value={money(cashPosition)} hint={`${cashPct.toFixed(1)}% of total`} icon={PiggyBank} />
+        <KpiCard label="Invested" value={money(totalInvested)} hint="net deposits" icon={Coins} />
       </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-3">
@@ -105,9 +96,9 @@ export default function DashboardPage() {
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" stroke="oklch(0.9 0.015 245)" vertical={false} />
-                  <XAxis dataKey="date" tick={{ fontSize: 11 }} stroke="oklch(0.5 0.03 255)" />
-                  <YAxis tick={{ fontSize: 11 }} stroke="oklch(0.5 0.03 255)" tickFormatter={(v) => `€${(v / 1000).toFixed(0)}k`} />
-                  <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.9 0.015 245)", fontSize: 12 }} formatter={(v) => formatCurrency(Number(v))} />
+                  <XAxis dataKey="date" tick={{ fontSize: 11 }} stroke="oklch(0.5 0.03 255)" minTickGap={40} />
+                  <YAxis tick={{ fontSize: 11 }} stroke="oklch(0.5 0.03 255)" domain={["auto", "auto"]} tickFormatter={(v) => formatCurrencyCompact(Number(v), currency)} />
+                  <Tooltip contentStyle={{ borderRadius: 8, border: "1px solid oklch(0.9 0.015 245)", fontSize: 12 }} formatter={(v) => money(Number(v))} />
                   <Area type="monotone" dataKey="value" stroke="oklch(0.28 0.08 260)" strokeWidth={2} fill="url(#g1)" />
                 </AreaChart>
               </ResponsiveContainer>
@@ -178,7 +169,7 @@ export default function DashboardPage() {
                     <div className="mb-1 flex items-center justify-between text-sm">
                       <span className="font-medium">{r.name}</span>
                       <span className="tabular-nums text-muted-foreground">
-                        {pct.toFixed(1)}% <span className="ml-2 text-xs">{share.toFixed(1)}% of equity</span>
+                        {pct.toFixed(1)}% <span className="ml-2 text-xs">{share.toFixed(1)}% of classified</span>
                       </span>
                     </div>
                     <div className="h-2 overflow-hidden rounded-full bg-muted">

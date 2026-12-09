@@ -7,7 +7,7 @@ import { NewWatchlistDialog } from "../components/NewWatchlistDialog";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { cn } from "../lib/utils";
-import { formatCurrencyPrecise } from "../lib/portfolio-data";
+import { formatCurrencyPrecise } from "../lib/format";
 import {
   deleteApiWatchlistsByWatchlistIdItemsByItemId,
   getApiWatchlists,

@@ -18,3 +18,12 @@ function isClientError(error: unknown): boolean {
 
 /** Shared query keys of data used on several pages. */
 export const ACCOUNTS_QUERY_KEY = ["accounts"] as const;
+
+/** Queries derived from transactions, prices and FX rates; refresh them after any of these change. */
+const PORTFOLIO_QUERY_KEYS = [["transactions"], ["transactionMetrics"], ["dashboard"], ["holdings"], ["holding"], ["performance"], ["risk"]];
+
+export function invalidatePortfolioQueries() {
+  for (const queryKey of PORTFOLIO_QUERY_KEYS) {
+    void queryClient.invalidateQueries({ queryKey });
+  }
+}

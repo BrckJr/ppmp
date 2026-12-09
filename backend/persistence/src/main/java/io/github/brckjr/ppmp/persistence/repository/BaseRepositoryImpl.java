@@ -7,9 +7,11 @@ import io.github.brckjr.ppmp.persistence.entity.BaseEntity;
 import io.github.brckjr.ppmp.persistence.mapper.BaseMapper;
 import jakarta.inject.Inject;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -82,6 +84,32 @@ public class BaseRepositoryImpl<D extends BaseModel, E extends BaseEntity>
       throw new IllegalArgumentException("Entity not found with id: " + id);
     }
     entityManager.remove(entity);
+  }
+
+  /**
+   * Runs a JPQL query over this repository's entity and maps the result. Use it instead of a JPAStreamer lambda
+   * filter when the filter must run in the database (lambda filters are evaluated in memory on the whole table).
+   * The entity is available as {@code e}: {@code where("e.userId = :userId", Map.of("userId", id))}.
+   */
+  protected List<D> where(String condition, Map<String, Object> parameters, String orderBy) {
+    String jpql = "SELECT e FROM " + entityClass.getSimpleName() + " e WHERE " + condition
+      + (orderBy == null ? "" : " ORDER BY " + orderBy);
+    TypedQuery<E> query = entityManager.createQuery(jpql, entityClass);
+    parameters.forEach(query::setParameter);
+    return query.getResultList().stream().map(mapper::toModel).toList();
+  }
+
+  protected List<D> where(String condition, Map<String, Object> parameters) {
+    return where(condition, parameters, null);
+  }
+
+  /** Like {@link #where} for queries matching at most one row (e.g. a unique key). */
+  protected Optional<D> firstWhere(String condition, Map<String, Object> parameters, String orderBy) {
+    String jpql = "SELECT e FROM " + entityClass.getSimpleName() + " e WHERE " + condition
+      + (orderBy == null ? "" : " ORDER BY " + orderBy);
+    TypedQuery<E> query = entityManager.createQuery(jpql, entityClass).setMaxResults(1);
+    parameters.forEach(query::setParameter);
+    return query.getResultStream().findFirst().map(mapper::toModel);
   }
 
   /** Hook to swap detached associations for managed references before persisting. */

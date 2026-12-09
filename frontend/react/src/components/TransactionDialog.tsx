@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "./ui/input";
 import { Label } from "./ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
-import { formatCurrencyPrecise } from "../lib/portfolio-data";
+import { formatCurrencyPrecise } from "../lib/format";
 import { getApiAccounts, postApiTransactions } from "../api/generated";
 import type { AccountDto, Currency, TransactionDto, TransactionType } from "../api/generated/types.gen";
 import { apiErrorMessage } from "../lib/api-errors";

@@ -1,17 +1,17 @@
 import { useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowDownLeft, ArrowUpRight, Coins, Percent, Receipt, Trash2, Wallet } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { KpiCard } from "../components/KpiCard";
 import { TransactionDialog } from "../components/TransactionDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { cn } from "../lib/utils";
-import { formatCurrencyPrecise } from "../lib/portfolio-data";
+import { formatCurrencyPrecise } from "../lib/format";
 import { deleteApiTransactionsById, getApiAccounts, getApiTransactions, getApiTransactionsMetrics } from "../api/generated";
 import type { TransactionType } from "../api/generated/types.gen";
 import { apiErrorMessage } from "../lib/api-errors";
 import { isoCurrency } from "../lib/currency";
-import { ACCOUNTS_QUERY_KEY } from "../lib/query-client";
+import { ACCOUNTS_QUERY_KEY, invalidatePortfolioQueries } from "../lib/query-client";
 
 const TYPE_CONFIG: Record<TransactionType, { badgeStyle: string; isInflow: boolean }> = {
   BUY: { badgeStyle: "bg-accent/15 text-accent", isInflow: false },
@@ -26,7 +26,6 @@ const ALL = "all";
 const METRICS_PERIOD = "ytd";
 
 export default function TransactionsPage() {
-  const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<typeof ALL | TransactionType>(ALL);
   const [accountFilter, setAccountFilter] = useState<string>(ALL);
   const [deletingId, setDeletingId] = useState<string | null>(null);
@@ -58,10 +57,7 @@ export default function TransactionsPage() {
     queryFn: async () => (await getApiAccounts({ throwOnError: true })).data,
   });
 
-  const refresh = () => {
-    void queryClient.invalidateQueries({ queryKey: ["transactions"] });
-    void queryClient.invalidateQueries({ queryKey: ["transactionMetrics"] });
-  };
+  const refresh = invalidatePortfolioQueries;
 
   const handleDelete = async (id?: string) => {
     if (!id || !window.confirm("Are you sure you want to delete this transaction?")) return;

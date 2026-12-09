@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { Navigate, Outlet, Link, useLocation, useNavigate } from "react-router";
 import { LogOut, User } from "lucide-react";
 
@@ -92,7 +93,9 @@ export default function RootLayout() {
           </header>
           <main className="flex-1 p-6">
             {/* React Router matches the nested URL path and handles viewport injection here */}
-            <Outlet />
+            <Suspense fallback={<div className="p-2 text-sm text-muted-foreground">Loading…</div>}>
+              <Outlet />
+            </Suspense>
           </main>
         </div>
       </div>
