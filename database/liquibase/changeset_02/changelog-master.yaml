@@ -1,0 +1,14 @@
+# Market data: global vs. private instruments, user roles, wider price precision, FX rates
+databaseChangeLog:
+  - include:
+      file: tables/alter_user_add_role.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: tables/alter_instrument_add_owner.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: tables/alter_instrument_prices_precision.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: tables/create_fx_rate.yaml
+      relativeToChangelogFile: true

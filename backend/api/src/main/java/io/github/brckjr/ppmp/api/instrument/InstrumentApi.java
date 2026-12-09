@@ -2,6 +2,8 @@ package io.github.brckjr.ppmp.api.instrument;
 
 import io.github.brckjr.ppmp.api.instrument.dto.InstrumentDto;
 import io.github.brckjr.ppmp.api.instrument.dto.InstrumentPriceDto;
+import io.github.brckjr.ppmp.api.instrument.dto.PriceImportRequestDto;
+import io.github.brckjr.ppmp.api.marketdata.dto.ImportResultDto;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.*;
 import jakarta.ws.rs.core.MediaType;
@@ -21,8 +23,6 @@ import java.util.UUID;
 @Consumes(MediaType.APPLICATION_JSON)
 @Tag(name = "Instruments", description = "Known instruments and their price history")
 public interface InstrumentApi {
-
-  // TODO: Restrict the access to this API as only the web crawler shall be able to upload and update instruments
 
   @GET
   @Path("")
@@ -44,9 +44,11 @@ public interface InstrumentApi {
 
   @POST
   @Path("")
-  @Operation(summary = "Create instrument", description = "Registers a new instrument that transactions can refer to")
-  @APIResponse(responseCode = "201", description = "Created successfully", content = @Content(schema = @Schema(implementation = InstrumentDto.class)))
+  @Operation(summary = "Create instrument", description = "Registers a new instrument that transactions can refer to. "
+    + "Without 'shared' it is private to the current user; shared (global) instruments can only be created by administrators.")
+  @APIResponse(responseCode = "200", description = "Created successfully", content = @Content(schema = @Schema(implementation = InstrumentDto.class)))
   @APIResponse(responseCode = "400", description = "Invalid payload or ticker / ISIN already exists")
+  @APIResponse(responseCode = "403", description = "Only administrators can create shared instruments")
   InstrumentDto createInstrument(@Valid InstrumentDto newInstrument);
 
   @GET
@@ -67,4 +69,14 @@ public interface InstrumentApi {
   @APIResponse(responseCode = "200", description = "Found", content = @Content(schema = @Schema(implementation = InstrumentPriceDto.class)))
   @APIResponse(responseCode = "404", description = "Instrument or price not found")
   InstrumentPriceDto getLatestInstrumentPrice(@PathParam("id") UUID id);
+
+  @POST
+  @Path("/{id}/prices/import")
+  @Operation(summary = "Import prices", description = "Stores daily prices in the instrument's currency; an existing price for the same day is replaced. "
+    + "Prices of shared instruments can only be imported by administrators, those of private instruments by their owner.")
+  @APIResponse(responseCode = "200", description = "Imported", content = @Content(schema = @Schema(implementation = ImportResultDto.class)))
+  @APIResponse(responseCode = "400", description = "Invalid rows (all rows are validated before anything is stored)")
+  @APIResponse(responseCode = "403", description = "Not allowed to maintain this instrument's prices")
+  @APIResponse(responseCode = "404", description = "Instrument not found")
+  ImportResultDto importInstrumentPrices(@PathParam("id") UUID id, @Valid PriceImportRequestDto request);
 }

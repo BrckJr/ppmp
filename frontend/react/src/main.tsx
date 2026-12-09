@@ -1,6 +1,7 @@
 import React from "react";
 import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { QueryClientProvider } from "@tanstack/react-query";
 import RootLayout from "./routes/__root";
 import DashboardPage from "./routes/dashboard";
 import WatchlistPage from "./routes/watchlist";
@@ -10,7 +11,9 @@ import PerformancePage from "./routes/performance";
 import HoldingsPage from "./routes/holdings";
 import HoldingsTickerPage from "./routes/holdings_ticker";
 import LoginPage from "./routes/login";
+import MarketDataPage from "./routes/market-data";
 import { AuthProvider } from "./lib/auth";
+import { queryClient } from "./lib/query-client";
 import "./lib/api-client";
 import "./styles.css";
 
@@ -21,6 +24,7 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
+    <QueryClientProvider client={queryClient}>
     <BrowserRouter>
       <AuthProvider>
       <Routes>
@@ -28,6 +32,7 @@ ReactDOM.createRoot(rootElement).render(
         <Route element={<RootLayout />}>
           <Route path="/" element={<DashboardPage />} />
           <Route path="/watchlist" element={<WatchlistPage />} />
+          <Route path="/market-data" element={<MarketDataPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
           <Route path="/risk" element={<RiskPage />} />
           <Route path="/performance" element={<PerformancePage />} />
@@ -40,5 +45,6 @@ ReactDOM.createRoot(rootElement).render(
       </Routes>
       </AuthProvider>
     </BrowserRouter>
+    </QueryClientProvider>
   </React.StrictMode>
 );

@@ -12,6 +12,9 @@ Personal Portfolio Management Platform
   services. No endpoint accepts a user id, and every repository query / ownership check is filtered by it. Foreign
   resources are answered with `404`.
 - Failed logins are rate limited per account (5 per 15 minutes, in memory).
+- Roles: every account is `USER`; `ADMIN` (maintains shared instruments, their prices and FX rates) is granted only in
+  the database (`UPDATE ppmp."user" SET user_role = 'ADMIN' WHERE username = '…'`) and takes effect at the next login.
+  Users can create private instruments that only they can see.
 
 Configuration (backend):
 

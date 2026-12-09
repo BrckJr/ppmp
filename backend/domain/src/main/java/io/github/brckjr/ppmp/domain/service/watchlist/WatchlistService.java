@@ -69,6 +69,7 @@ public class WatchlistService {
     Objects.requireNonNull(instrumentId, "Instrument id cannot be null");
     Watchlist watchlist = findOwnedWatchlist(userId, watchlistId);
     Instrument instrument = instrumentRepository.findById(instrumentId)
+      .filter(candidate -> candidate.isVisibleTo(userId))
       .orElseThrow(() -> new IllegalArgumentException("Unknown instrument: " + instrumentId));
 
     WatchlistItem item = watchlist.addInstrument(instrument, notes, priority);

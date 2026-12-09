@@ -1,7 +1,10 @@
 package io.github.brckjr.ppmp.persistence.entity;
 
+import io.github.brckjr.ppmp.common.enums.UserRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -84,4 +87,18 @@ public class UserEntity extends BaseEntity {
         this.userStatus = userStatus;
     }
 
+
+    // Roles are granted directly in the database only, never through the application (see docs)
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "user_role", nullable = false, length = 20, updatable = false)
+    private UserRole role = UserRole.USER;
+
+    public UserRole getRole() {
+        return role;
+    }
+
+    public void setRole(UserRole role) {
+        this.role = role;
+    }
 }

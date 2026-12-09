@@ -25,7 +25,8 @@ public interface InstrumentMapper extends BaseMapper<Instrument, InstrumentEntit
         entity.getCountry(),
         entity.getRegion(),
         entity.getSector(),
-        entity.getType()
+        entity.getType(),
+        entity.getOwnerUserId()
     );
   }
 
@@ -47,6 +48,7 @@ public interface InstrumentMapper extends BaseMapper<Instrument, InstrumentEntit
     entity.setRegion(model.getRegion().orElse(null));
     entity.setSector(model.getSector().orElse(null));
     entity.setType(model.getType().orElse(null));
+    entity.setOwnerUserId(model.getOwnerUserId().orElse(null));
     return entity;
   }
 

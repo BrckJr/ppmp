@@ -22,7 +22,8 @@ public interface UserMapper extends BaseMapper<User, UserEntity> {
                 entity.getFirstName(),
                 entity.getLastName(),
                 entity.getUserStatus(),
-                entity.getPasswordHash()
+                entity.getPasswordHash(),
+                entity.getRole()
         );
     }
 
@@ -41,6 +42,7 @@ public interface UserMapper extends BaseMapper<User, UserEntity> {
         entity.setLastName(model.getLastName().orElse(null));
         entity.setUserStatus(model.getUserStatus().orElse(null));
         entity.setPasswordHash(model.getPasswordHash().orElse(null));
+        entity.setRole(model.getRole());
         return entity;
     }
 

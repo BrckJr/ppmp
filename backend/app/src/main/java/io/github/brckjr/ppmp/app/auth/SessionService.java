@@ -50,7 +50,7 @@ public class SessionService {
     String token = Jwt.issuer(issuer)
       .subject(user.getId().toString())
       .upn(user.getUsername())
-      .groups(Set.of("user"))
+      .groups(user.isAdmin() ? Set.of(CurrentUser.GROUP_USER, CurrentUser.GROUP_ADMIN) : Set.of(CurrentUser.GROUP_USER))
       .expiresIn(sessionDuration)
       .jws().algorithm(SignatureAlgorithm.HS256)
       .sign(signingKey);

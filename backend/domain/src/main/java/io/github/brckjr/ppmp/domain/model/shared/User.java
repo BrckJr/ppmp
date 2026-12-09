@@ -1,5 +1,6 @@
 package io.github.brckjr.ppmp.domain.model.shared;
 
+import io.github.brckjr.ppmp.common.enums.UserRole;
 import io.github.brckjr.ppmp.domain.model.BaseModel;
 
 import java.time.OffsetDateTime;
@@ -17,9 +18,11 @@ public class User extends BaseModel {
   private final String lastName;
   private final String userStatus;
   private final String passwordHash;
+  private final UserRole role;
 
   private User(String email, String username, String firstName, String lastName, String userStatus, String passwordHash) {
     super();
+    this.role = UserRole.USER;
     this.email = email;
     this.username = username;
     this.firstName = firstName;
@@ -51,9 +54,10 @@ public class User extends BaseModel {
       String firstName,
       String lastName,
       String userStatus,
-      String passwordHash
+      String passwordHash,
+      UserRole role
   ) {
-    return new User(id, createdAt, updatedAt, email, username, firstName, lastName, userStatus, passwordHash);
+    return new User(id, createdAt, updatedAt, email, username, firstName, lastName, userStatus, passwordHash, role);
   }
 
   private User(
@@ -65,9 +69,12 @@ public class User extends BaseModel {
       String firstName,
       String lastName,
       String userStatus,
-      String passwordHash
+      String passwordHash,
+      UserRole role
   ) {
     super(id, createdAt, updatedAt);
+    // A missing role never grants more than the default
+    this.role = role == null ? UserRole.USER : role;
     this.email = email;
     this.username = username;
     this.firstName = firstName;
@@ -81,6 +88,10 @@ public class User extends BaseModel {
 
   public boolean isActive() {
     return STATUS_ACTIVE.equals(userStatus);
+  }
+
+  public boolean isAdmin() {
+    return role == UserRole.ADMIN;
   }
 
   // --- Getters ---
@@ -114,6 +125,10 @@ public class User extends BaseModel {
 
   public Optional<String> getUserStatus() {
     return Optional.ofNullable(userStatus);
+  }
+
+  public UserRole getRole() {
+    return role;
   }
 
 }
