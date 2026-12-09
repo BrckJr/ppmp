@@ -64,13 +64,17 @@ public class TransactionService {
     Currency currency,
     String comment
   ) {
+    Objects.requireNonNull(userId, "User id cannot be null");
     Instrument instrument = null;
+    // Instruments the user cannot see are treated as unknown, so private instruments of others stay hidden
     if (instrumentId != null) {
       instrument = instrumentRepository.findById(instrumentId)
+        .filter(candidate -> candidate.isVisibleTo(userId))
         .orElseThrow(() -> new IllegalArgumentException("Unknown instrument: " + instrumentId));
     } else if (ticker != null && !ticker.isBlank()) {
       String normalized = ticker.trim().toUpperCase(java.util.Locale.ROOT);
-      instrument = instrumentRepository.findByTicker(normalized)
+      instrument = instrumentRepository.findByTicker(normalized, userId)
+        .or(() -> instrumentRepository.findByTicker(normalized, null))
         .orElseThrow(() -> new IllegalArgumentException("Unknown instrument ticker: " + normalized));
     }
     return repository.persist(Transaction.create(userId, timestamp, type, instrument, unitPrice, quantity, grossAmount, currency, comment));

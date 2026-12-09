@@ -8,33 +8,27 @@ import io.github.brckjr.ppmp.domain.model.instrument.Instrument;
 import io.github.brckjr.ppmp.domain.model.instrument.InstrumentPrice;
 import io.github.brckjr.ppmp.domain.model.transaction.Transaction;
 import io.github.brckjr.ppmp.domain.repository.InstrumentPriceRepository;
-import io.github.brckjr.ppmp.domain.repository.InstrumentRepository;
 import io.github.brckjr.ppmp.domain.repository.TransactionRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.math.BigDecimal;
 import java.math.MathContext;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
-import java.util.stream.Collectors;
 
 @ApplicationScoped
 public class PortfolioService {
 
   private static final MathContext MATH_CONTEXT = MathContext.DECIMAL128;
   private final TransactionRepository transactionRepository;
-  private final InstrumentRepository instrumentRepository;
   private final InstrumentPriceRepository instrumentPriceRepository;
 
   @Inject
   public PortfolioService(
     TransactionRepository transactionRepository,
-    InstrumentRepository instrumentRepository,
     InstrumentPriceRepository instrumentPriceRepository
   ) {
     this.transactionRepository = transactionRepository;
-    this.instrumentRepository = instrumentRepository;
     this.instrumentPriceRepository = instrumentPriceRepository;
   }
 
@@ -54,23 +48,8 @@ public class PortfolioService {
 
   private List<HoldingDetail> buildHoldings(UUID userId) {
     Objects.requireNonNull(userId, "User id cannot be null");
-    Map<String, Instrument> instruments = instrumentRepository.findAll().stream()
-      .filter(instrument -> instrument.getTicker().isPresent())
-      .collect(Collectors.toMap(
-        instrument -> normalizeTicker(instrument.getTicker().orElseThrow()),
-        instrument -> instrument,
-        (first, ignored) -> first
-      ));
-    Map<String, InstrumentPrice> latestPrices = new HashMap<>();
-    instrumentPriceRepository.findAll().stream()
-      .filter(price -> price.getInstrument().getTicker().isPresent())
-      .forEach(price -> latestPrices.merge(
-        normalizeTicker(price.getInstrument().getTicker().orElseThrow()),
-        price,
-        PortfolioService::newerPrice
-      ));
-
-    Map<String, Position> positions = new HashMap<>();
+    // Positions are keyed by instrument id: tickers are only unique per scope (global / each user's private ones)
+    Map<UUID, Position> positions = new HashMap<>();
     transactionRepository.findByUserId(userId).stream()
       .filter(PortfolioService::isTrade)
       .sorted(Comparator.comparing(Transaction::getTimestamp)
@@ -78,11 +57,18 @@ public class PortfolioService {
         .thenComparing(Transaction::getId))
       .forEach(transaction -> applyTrade(positions, transaction));
 
-    return positions.entrySet().stream()
-      .filter(entry -> entry.getValue().shares.signum() > 0)
-      .sorted(Map.Entry.comparingByKey())
-      .map(entry -> toHolding(entry.getKey(), entry.getValue(), instruments.get(entry.getKey()), latestPrices.get(entry.getKey())))
+    return positions.values().stream()
+      .filter(position -> position.shares.signum() > 0)
+      .sorted(Comparator.comparing((Position position) -> normalizeTicker(position.instrument.getTicker().orElse("")))
+        .thenComparing(position -> position.instrument.getId()))
+      .map(position -> toHolding(position, latestPrice(position.instrument.getId())))
       .toList();
+  }
+
+  private InstrumentPrice latestPrice(UUID instrumentId) {
+    return instrumentPriceRepository.findByInstrumentId(instrumentId, null, null).stream()
+      .reduce(PortfolioService::newerPrice)
+      .orElse(null);
   }
 
   private static boolean isTrade(Transaction transaction) {
@@ -90,19 +76,16 @@ public class PortfolioService {
       || transaction.getTransactionType() == TransactionType.SELL;
   }
 
-  private static void applyTrade(Map<String, Position> positions, Transaction transaction) {
-    String ticker = transaction.getTicker();
-    if (ticker == null || ticker.isBlank()) {
-      throw invalidTrade(transaction, "ticker is missing");
-    }
+  private static void applyTrade(Map<UUID, Position> positions, Transaction transaction) {
+    Instrument instrument = transaction.getInstrument().orElseThrow(() -> invalidTrade(transaction, "instrument is missing"));
     BigDecimal quantity = transaction.getQuantity().orElseThrow(() -> invalidTrade(transaction, "quantity is missing"));
     BigDecimal grossAmount = transaction.getGrossAmount();
-    Position position = positions.computeIfAbsent(normalizeTicker(ticker), ignored -> new Position(transaction.getCurrency()));
+    Position position = positions.computeIfAbsent(instrument.getId(), ignored -> new Position(instrument, transaction.getCurrency()));
     if (position.currency != transaction.getCurrency()) {
-      throw invalidTrade(transaction, "trade currency differs from the other transactions for this ticker");
+      throw invalidTrade(transaction, "trade currency differs from the other transactions for this instrument");
     }
 
-    if (transaction.getTransactionType() == io.github.brckjr.ppmp.common.enums.TransactionType.BUY) {
+    if (transaction.getTransactionType() == TransactionType.BUY) {
       position.shares = position.shares.add(quantity);
       position.costBasis = position.costBasis.add(grossAmount);
       return;
@@ -136,7 +119,9 @@ public class PortfolioService {
       : current;
   }
 
-  private static HoldingDetail toHolding(String ticker, Position position, Instrument instrument, InstrumentPrice latestPrice) {
+  private static HoldingDetail toHolding(Position position, InstrumentPrice latestPrice) {
+    Instrument instrument = position.instrument;
+    String ticker = normalizeTicker(instrument.getTicker().orElse(""));
     boolean priceAvailable = latestPrice != null && currencyMatches(position.currency, latestPrice.getCurrency());
     BigDecimal currentPrice = priceAvailable ? latestPrice.getClose() : null;
     BigDecimal marketValue = priceAvailable ? position.shares.multiply(currentPrice, MATH_CONTEXT) : null;
@@ -144,13 +129,13 @@ public class PortfolioService {
     BigDecimal unrealizedGainPct = priceAvailable && position.costBasis.signum() != 0
       ? unrealizedGain.multiply(BigDecimal.valueOf(100), MATH_CONTEXT).divide(position.costBasis, MATH_CONTEXT)
       : priceAvailable ? BigDecimal.ZERO : null;
-    String name = instrument == null ? ticker : instrument.getName().orElse(ticker);
+    String name = instrument.getName().orElse(ticker);
 
     return new HoldingDetail(
-      instrument == null ? UUID.nameUUIDFromBytes(ticker.getBytes(StandardCharsets.UTF_8)) : instrument.getId(),
+      instrument.getId(),
       ticker,
       name,
-      instrument == null ? null : parseEnum(Sector.class, instrument.getSector().orElse(null)),
+      parseEnum(Sector.class, instrument.getSector().orElse(null)),
       position.shares,
       position.costBasis.divide(position.shares, MATH_CONTEXT),
       currentPrice,
@@ -159,8 +144,8 @@ public class PortfolioService {
       unrealizedGainPct,
       position.currency,
       currentPrice,
-      instrument == null ? null : parseAssetClass(instrument.getType().orElse(null)),
-      instrument == null ? null : parseEnum(Region.class, instrument.getRegion().orElse(null)),
+      parseAssetClass(instrument.getType().orElse(null)),
+      parseEnum(Region.class, instrument.getRegion().orElse(null)),
       null,
       null,
       null,
@@ -179,8 +164,7 @@ public class PortfolioService {
   }
 
   private static boolean currencyMatches(Currency currency, String quoteCurrency) {
-    return currency != null && (currency.name().equalsIgnoreCase(quoteCurrency)
-      || (currency == Currency.YEN && "JPY".equalsIgnoreCase(quoteCurrency)));
+    return currency != null && Currency.fromCode(quoteCurrency).filter(currency::equals).isPresent();
   }
 
   private static AssetClass parseAssetClass(String value) {
@@ -192,6 +176,8 @@ public class PortfolioService {
       normalized = "STOCKS";
     } else if (normalized.equals("ETF")) {
       normalized = "ETFS";
+    } else if (normalized.equals("BOND")) {
+      normalized = "BONDS";
     } else if (normalized.equals("DERIVATIVE")) {
       normalized = "DERIVATIVES";
     }
@@ -214,12 +200,14 @@ public class PortfolioService {
   }
 
   private static final class Position {
+    private final Instrument instrument;
     private final Currency currency;
     private BigDecimal shares = BigDecimal.ZERO;
     private BigDecimal costBasis = BigDecimal.ZERO;
     private BigDecimal realizedGain = BigDecimal.ZERO;
 
-    private Position(Currency currency) {
+    private Position(Instrument instrument, Currency currency) {
+      this.instrument = instrument;
       this.currency = currency;
     }
   }

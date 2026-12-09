@@ -139,13 +139,23 @@ class WatchlistServiceTest {
         }
 
         @Override
-        public Optional<Instrument> findByTicker(String t) {
+        public Optional<Instrument> findByTicker(String t, UUID ownerUserId) {
           return Optional.empty();
         }
 
         @Override
-        public Optional<Instrument> findByIsin(String i) {
+        public Optional<Instrument> findByIsin(String i, UUID ownerUserId) {
           return Optional.empty();
+        }
+
+        @Override
+        public List<Instrument> findVisibleTo(UUID userId) {
+          return instruments.findAll().stream().filter(instrument -> instrument.isVisibleTo(userId)).toList();
+        }
+
+        @Override
+        public List<Instrument> findGlobal() {
+          return instruments.findAll().stream().filter(Instrument::isGlobal).toList();
         }
       },
       new InstrumentPriceRepository() {
@@ -249,6 +259,16 @@ class WatchlistServiceTest {
     assertThatThrownBy(() -> service.addItem(userId, watchlistId, UUID.randomUUID(), null, null)).isInstanceOf(IllegalArgumentException.class);
     assertThatThrownBy(() -> service.addItem(userId, UUID.randomUUID(), apple.getId(), null, null)).isInstanceOf(NoSuchElementException.class);
     assertThatThrownBy(() -> service.removeItem(userId, watchlistId, UUID.randomUUID())).isInstanceOf(NoSuchElementException.class);
+  }
+
+  @Test
+  void rejectsPrivateInstrumentsOfOtherUsers() {
+    UUID watchlistId = service.createWatchlist(userId, "Tech", null).getId();
+    Instrument foreign = instruments.persist(Instrument.create("Foreign", "PRIV", "USD", null, null, null, null, null, "STOCK", UUID.randomUUID()));
+    Instrument own = instruments.persist(Instrument.create("Own", "MINE", "USD", null, null, null, null, null, "STOCK", userId));
+
+    assertThatThrownBy(() -> service.addItem(userId, watchlistId, foreign.getId(), null, null)).isInstanceOf(IllegalArgumentException.class);
+    assertThat(service.addItem(userId, watchlistId, own.getId(), null, null).ticker()).isEqualTo("MINE");
   }
 
   @Test

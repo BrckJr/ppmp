@@ -26,22 +26,22 @@ public class InstrumentPriceEntity extends BaseEntity {
     private LocalDate priceDate;
 
     @NotNull
-    @Column(name = "open", nullable = false, precision = 15, scale = 4)
+    @Column(name = "open", nullable = false, precision = 19, scale = 6)
     private BigDecimal open;
 
     @NotNull
-    @Column(name = "high", nullable = false, precision = 15, scale = 4)
+    @Column(name = "high", nullable = false, precision = 19, scale = 6)
     private BigDecimal high;
 
     @NotNull
-    @Column(name = "low", nullable = false, precision = 15, scale = 4)
+    @Column(name = "low", nullable = false, precision = 19, scale = 6)
     private BigDecimal low;
 
     @NotNull
-    @Column(name = "close", nullable = false, precision = 15, scale = 4)
+    @Column(name = "close", nullable = false, precision = 19, scale = 6)
     private BigDecimal close;
 
-    @Column(name = "adj_close", precision = 15, scale = 4)
+    @Column(name = "adj_close", precision = 19, scale = 6)
     private BigDecimal adjClose;
 
     @NotNull

@@ -1,5 +1,7 @@
 package io.github.brckjr.ppmp.app.auth;
 
+import io.github.brckjr.ppmp.common.enums.UserRole;
+import io.github.brckjr.ppmp.domain.model.shared.Actor;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.ws.rs.NotAuthorizedException;
@@ -13,6 +15,9 @@ import java.util.UUID;
  */
 @RequestScoped
 public class CurrentUser {
+
+  public static final String GROUP_USER = "user";
+  public static final String GROUP_ADMIN = "admin";
 
   private final JsonWebToken jwt;
 
@@ -31,5 +36,12 @@ public class CurrentUser {
     } catch (IllegalArgumentException ex) {
       throw new NotAuthorizedException("Invalid session");
     }
+  }
+
+  /** The acting user incl. role. The role comes from the signed token, which is issued at login from the database. */
+  public Actor actor() {
+    UUID id = id();
+    boolean admin = jwt.getGroups() != null && jwt.getGroups().contains(GROUP_ADMIN);
+    return new Actor(id, admin ? UserRole.ADMIN : UserRole.USER);
   }
 }

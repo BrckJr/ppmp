@@ -1,0 +1,79 @@
+databaseChangeLog:
+  - changeSet:
+      id: alter-instrument-add-owner
+      author: kilian.brickl
+      comment: >
+        Instruments without owner are global master data; with an owner they are private to that user.
+        Ticker and ISIN are unique per scope (global, or per owner) instead of table-wide.
+      changes:
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            columnName: ticker
+            newDataType: varchar(20)
+        - addColumn:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            columns:
+              - column:
+                  name: owner_user_uuid
+                  type: uuid
+        - addForeignKeyConstraint:
+            baseTableSchemaName: ${ppmp.schema}
+            baseTableName: instrument
+            baseColumnNames: owner_user_uuid
+            referencedTableSchemaName: ${ppmp.schema}
+            referencedTableName: user
+            referencedColumnNames: uuid
+            constraintName: fk_instrument_owner_user_id
+            onDelete: CASCADE
+        - createIndex:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            indexName: idx_instrument_owner_user_uuid
+            columns:
+              - column:
+                  name: owner_user_uuid
+        - dropUniqueConstraint:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            constraintName: uq_instrument_ticker
+        - dropUniqueConstraint:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            constraintName: uq_instrument_isin
+        - sql:
+            sql: >
+              CREATE UNIQUE INDEX uq_instrument_global_ticker ON ${ppmp.schema}.instrument (ticker)
+              WHERE owner_user_uuid IS NULL;
+              CREATE UNIQUE INDEX uq_instrument_private_ticker ON ${ppmp.schema}.instrument (owner_user_uuid, ticker)
+              WHERE owner_user_uuid IS NOT NULL;
+              CREATE UNIQUE INDEX uq_instrument_global_isin ON ${ppmp.schema}.instrument (isin)
+              WHERE owner_user_uuid IS NULL;
+              CREATE UNIQUE INDEX uq_instrument_private_isin ON ${ppmp.schema}.instrument (owner_user_uuid, isin)
+              WHERE owner_user_uuid IS NOT NULL;
+      rollback:
+        - sql:
+            sql: >
+              DROP INDEX ${ppmp.schema}.uq_instrument_global_ticker;
+              DROP INDEX ${ppmp.schema}.uq_instrument_private_ticker;
+              DROP INDEX ${ppmp.schema}.uq_instrument_global_isin;
+              DROP INDEX ${ppmp.schema}.uq_instrument_private_isin;
+        - dropForeignKeyConstraint:
+            baseTableSchemaName: ${ppmp.schema}
+            baseTableName: instrument
+            constraintName: fk_instrument_owner_user_id
+        - dropColumn:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            columnName: owner_user_uuid
+        - addUniqueConstraint:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            columnNames: ticker
+            constraintName: uq_instrument_ticker
+        - addUniqueConstraint:
+            schemaName: ${ppmp.schema}
+            tableName: instrument
+            columnNames: isin
+            constraintName: uq_instrument_isin

@@ -1,0 +1,31 @@
+databaseChangeLog:
+  - changeSet:
+      id: alter-instrument-prices-precision
+      author: kilian.brickl
+      comment: Widen price columns from numeric(15,4) to numeric(19,6) (sub-cent prices, e.g. crypto or FX-like products)
+      changes:
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument_prices
+            columnName: open
+            newDataType: numeric(19, 6)
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument_prices
+            columnName: high
+            newDataType: numeric(19, 6)
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument_prices
+            columnName: low
+            newDataType: numeric(19, 6)
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument_prices
+            columnName: close
+            newDataType: numeric(19, 6)
+        - modifyDataType:
+            schemaName: ${ppmp.schema}
+            tableName: instrument_prices
+            columnName: adj_close
+            newDataType: numeric(19, 6)

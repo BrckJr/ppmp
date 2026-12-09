@@ -1,0 +1,60 @@
+databaseChangeLog:
+  - changeSet:
+      id: create-fx-rate-table
+      author: kilian.brickl
+      comment: Daily FX rates (1 base = rate quote); global master data
+      changes:
+        - createTable:
+            schemaName: ${ppmp.schema}
+            tableName: fx_rate
+            columns:
+              - column:
+                  name: uuid
+                  type: uuid
+                  constraints:
+                    nullable: false
+                    primaryKey: true
+                    primaryKeyName: pk_fx_rate
+              - column:
+                  name: base_currency
+                  type: varchar(3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: quote_currency
+                  type: varchar(3)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rate_date
+                  type: date
+                  constraints:
+                    nullable: false
+              - column:
+                  name: rate
+                  type: numeric(19, 10)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: source
+                  type: varchar(50)
+              - column:
+                  name: created_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+              - column:
+                  name: updated_at
+                  type: timestamp
+                  constraints:
+                    nullable: false
+        - addUniqueConstraint:
+            schemaName: ${ppmp.schema}
+            tableName: fx_rate
+            columnNames: base_currency, quote_currency, rate_date
+            constraintName: uq_fx_rate_pair_date
+        - sql:
+            sql: >
+              ALTER TABLE ${ppmp.schema}.fx_rate
+              ADD CONSTRAINT chk_fx_rate_positive CHECK (rate > 0),
+              ADD CONSTRAINT chk_fx_rate_distinct_currencies CHECK (base_currency <> quote_currency)

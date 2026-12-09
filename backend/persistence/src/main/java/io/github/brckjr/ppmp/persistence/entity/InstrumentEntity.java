@@ -6,6 +6,8 @@ import jakarta.persistence.Table;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
+import java.util.UUID;
+
 @Entity
 @Table(name = "instrument", schema = "ppmp")
 public class InstrumentEntity extends BaseEntity {
@@ -19,8 +21,8 @@ public class InstrumentEntity extends BaseEntity {
     @Column(name = "name", length = 100)
     private String name;
 
-    @Size(max = 10)
-    @Column(name = "ticker", length = 10)
+    @Size(max = 20)
+    @Column(name = "ticker", length = 20)
     private String ticker;
 
     @Size(max = 3)
@@ -47,6 +49,18 @@ public class InstrumentEntity extends BaseEntity {
     @Size(max = 40)
     @Column(name = "sector", length = 40)
     private String sector;
+
+    // null = global instrument, otherwise private to this user
+    @Column(name = "owner_user_uuid", updatable = false)
+    private UUID ownerUserId;
+
+    public UUID getOwnerUserId() {
+        return ownerUserId;
+    }
+
+    public void setOwnerUserId(UUID ownerUserId) {
+        this.ownerUserId = ownerUserId;
+    }
 
 
     public String getType() {

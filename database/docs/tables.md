@@ -4,9 +4,10 @@
 |------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | portfolio | Main container for holdings which include transactions                                                                                                                                         |
 | transaction | Store every portfolio event, owned by exactly one user (`user_uuid`); From here, one can derive holdings, average buy-in, P/L, cash balance, etc.                                                                                       |
-| user | Basic metadata about the users and their login (`password_hash`, bcrypt; empty for users of an external identity provider)                                                                     |
-| instrument | Securities master table with one row per investable instrument: stock, ETF, bond, crypto, cash-like product, etc. Some transactions might not need an instrument like deposit, withdrawal, ... |
- | instrument_prices | Price history of each instrument, including daily open, low, high and closing prices as well as adjusted closing prices                                                                        | 
+| user | Basic metadata about the users and their login (`password_hash`, bcrypt; empty for users of an external identity provider). `user_role` (`USER`/`ADMIN`) is granted in the database only                                                                     |
+| instrument | Securities master table with one row per investable instrument: stock, ETF, bond, crypto, cash-like product, etc. Some transactions might not need an instrument like deposit, withdrawal, ... `owner_user_uuid` NULL = global (admin-maintained), otherwise private to that user; ticker/ISIN unique per scope |
+ | instrument_prices | Price history of each instrument, including daily open, low, high and closing prices as well as adjusted closing prices (`numeric(19,6)`, in the instrument's currency; one row per instrument and day) |
+| fx_rate | Daily FX rates (1 `base_currency` = `rate` `quote_currency`), one row per pair and day; global master data |
 
 Benchmark Indices are marked as special instruments and their prices are stored in the instrument_prices table.
 

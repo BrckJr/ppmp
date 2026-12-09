@@ -1,6 +1,7 @@
 package io.github.brckjr.ppmp.domain.model.instrument;
 
 import io.github.brckjr.ppmp.domain.model.BaseModel;
+import io.github.brckjr.ppmp.domain.model.shared.Actor;
 
 import java.time.OffsetDateTime;
 import java.util.Objects;
@@ -8,6 +9,8 @@ import java.util.Optional;
 import java.util.UUID;
 
 public class Instrument extends BaseModel {
+
+  public static final int MAX_TICKER_LENGTH = 20;
 
   private final String name;
   private final String ticker;
@@ -18,6 +21,8 @@ public class Instrument extends BaseModel {
   private final String region;
   private final String sector;
   private final String type;
+  // null = global (shared master data, maintained by admins); otherwise only visible to this user
+  private final UUID ownerUserId;
 
 
   private Instrument(
@@ -29,9 +34,11 @@ public class Instrument extends BaseModel {
       String country, //
       String region, //
       String sector, //
-      String type //
+      String type, //
+      UUID ownerUserId //
   ) {
     super();
+    this.ownerUserId = ownerUserId;
     this.currency = currency;
     this.name = name;
     this.ticker = ticker;
@@ -43,6 +50,7 @@ public class Instrument extends BaseModel {
     this.type = type;
   }
 
+  /** Creates a global instrument (shared master data). */
   public static Instrument create(
       String name, //
       String ticker, //
@@ -54,6 +62,22 @@ public class Instrument extends BaseModel {
       String sector, //
       String type //
   ) {
+    return create(name, ticker, currency, isin, exchange, country, region, sector, type, null);
+  }
+
+  /** Creates an instrument; with an owner it is private to that user, without one it is global. */
+  public static Instrument create(
+      String name, //
+      String ticker, //
+      String currency, //
+      String isin, //
+      String exchange, //
+      String country, //
+      String region, //
+      String sector, //
+      String type, //
+      UUID ownerUserId //
+  ) {
     Objects.requireNonNull(currency, "Instrument currency cannot be null");
     if (ticker == null || ticker.isBlank()) {
       throw new IllegalArgumentException("Instrument ticker is required");
@@ -64,7 +88,7 @@ public class Instrument extends BaseModel {
     ticker = ticker.trim().toUpperCase();
     currency = currency.trim().toUpperCase();
     isin = isin == null || isin.isBlank() ? null : isin.trim().toUpperCase();
-    requireMaxLength("ticker", ticker, 10);
+    requireMaxLength("ticker", ticker, MAX_TICKER_LENGTH);
     requireMaxLength("currency", currency, 3);
     requireMaxLength("isin", isin, 12);
     requireMaxLength("name", name, 100);
@@ -73,7 +97,7 @@ public class Instrument extends BaseModel {
     requireMaxLength("country", country, 40);
     requireMaxLength("region", region, 40);
     requireMaxLength("sector", sector, 40);
-    return new Instrument(name, ticker, currency, isin, exchange, country, region, sector, type);
+    return new Instrument(name, ticker, currency, isin, exchange, country, region, sector, type, ownerUserId);
   }
 
   private static void requireMaxLength(String field, String value, int max) {
@@ -93,7 +117,7 @@ public class Instrument extends BaseModel {
       String sector, //
       String type //
   ) {
-    return new Instrument(name, ticker, currency, isin, exchange, country, region, sector, type);
+    return new Instrument(name, ticker, currency, isin, exchange, country, region, sector, type, null);
   }
 
   public static Instrument reconstitute(
@@ -108,9 +132,10 @@ public class Instrument extends BaseModel {
       String country,
       String region,
       String sector,
-      String type
+      String type,
+      UUID ownerUserId
   ) {
-    return new Instrument(id, createdAt, updatedAt, name, ticker, currency, isin, exchange, country, region, sector, type);
+    return new Instrument(id, createdAt, updatedAt, name, ticker, currency, isin, exchange, country, region, sector, type, ownerUserId);
   }
 
   private Instrument(
@@ -125,9 +150,11 @@ public class Instrument extends BaseModel {
       String country,
       String region,
       String sector,
-      String type
+      String type,
+      UUID ownerUserId
   ) {
     super(id, createdAt, updatedAt);
+    this.ownerUserId = ownerUserId;
     this.currency = currency;
     this.name = name;
     this.ticker = ticker;
@@ -142,6 +169,19 @@ public class Instrument extends BaseModel {
 
   // --- Domain Behaviors ---
 
+  public boolean isGlobal() {
+    return ownerUserId == null;
+  }
+
+  /** Global instruments are visible to everyone, private ones only to their owner. */
+  public boolean isVisibleTo(UUID userId) {
+    return ownerUserId == null || ownerUserId.equals(userId);
+  }
+
+  /** Global instruments (and their prices) are maintained by admins, private ones by their owner. */
+  public boolean isMaintainableBy(Actor actor) {
+    return isGlobal() ? actor.isAdmin() : ownerUserId.equals(actor.userId());
+  }
 
   // --- Getters ---
   public String getCurrency() {
@@ -178,6 +218,10 @@ public class Instrument extends BaseModel {
 
   public Optional<String> getType() {
     return Optional.ofNullable(type);
+  }
+
+  public Optional<UUID> getOwnerUserId() {
+    return Optional.ofNullable(ownerUserId);
   }
 
 

@@ -1,10 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { UNAUTHORIZED_EVENT } from "./api-client";
+import { queryClient } from "./query-client";
 
 export interface AuthUser {
   id: string;
   username: string;
   email: string;
+  role: "USER" | "ADMIN";
 }
 
 type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -51,6 +53,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading");
 
   const clearSession = useCallback(() => {
+    // Cached API data belongs to the previous user and must never be shown to the next one
+    queryClient.clear();
     setUser(null);
     setStatus("anonymous");
   }, []);
@@ -85,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!response.ok) {
       throw new Error(await errorMessage(response, fallback));
     }
+    queryClient.clear();
     setUser(await response.json());
     setStatus("authenticated");
   }, []);

@@ -8,6 +8,6 @@ import org.mapstruct.Mapper;
 public interface UserDtoMapper {
 
   default UserDto toDto(User user) {
-    return new UserDto(user.getId(), user.getUsername(), user.getEmail());
+    return new UserDto(user.getId(), user.getUsername(), user.getEmail(), user.getRole());
   }
 }

@@ -99,6 +99,25 @@ class TransactionServiceTest {
   }
 
   @Test
+  @DisplayName("Should treat private instruments of other users as unknown and prefer own private ones by ticker")
+  void createTransactionRespectsInstrumentVisibility() {
+    UUID otherUser = UUID.randomUUID();
+    Instrument foreign = instruments.persist(Instrument.create("Foreign", "PRIV", "USD", null, null, null, null, null, "STOCK", otherUser));
+    Instrument global = instruments.persist(instrument("GLOB"));
+    Instrument own = instruments.persist(Instrument.create("Own", "GLOB", "USD", null, null, null, null, null, "STOCK", USER));
+    BigDecimal ten = new BigDecimal("10");
+
+    assertThatThrownBy(() -> service.createTransaction(USER, OffsetDateTime.now(), TransactionType.BUY, foreign.getId(), null, ten, ten, ten, Currency.USD, null))
+      .isInstanceOf(IllegalArgumentException.class);
+    assertThatThrownBy(() -> service.createTransaction(USER, OffsetDateTime.now(), TransactionType.BUY, null, "PRIV", ten, ten, ten, Currency.USD, null))
+      .isInstanceOf(IllegalArgumentException.class);
+    assertThat(service.createTransaction(USER, OffsetDateTime.now(), TransactionType.BUY, null, "glob", ten, ten, ten, Currency.USD, null).getInstrument())
+      .contains(own);
+    assertThat(service.createTransaction(otherUser, OffsetDateTime.now(), TransactionType.BUY, null, "GLOB", ten, ten, ten, Currency.USD, null).getInstrument())
+      .contains(global);
+  }
+
+  @Test
   @DisplayName("Should ignore the instrument for cash transactions")
   void cashTransactionsHaveNoInstrument() {
     Instrument known = instruments.persist(instrument("AAPL"));
@@ -232,13 +251,27 @@ class TransactionServiceTest {
     }
 
     @Override
-    public Optional<Instrument> findByTicker(String ticker) {
-      return store.values().stream().filter(i -> i.getTicker().filter(ticker::equalsIgnoreCase).isPresent()).findFirst();
+    public Optional<Instrument> findByTicker(String ticker, UUID ownerUserId) {
+      return store.values().stream()
+        .filter(i -> java.util.Objects.equals(i.getOwnerUserId().orElse(null), ownerUserId))
+        .filter(i -> i.getTicker().filter(ticker::equalsIgnoreCase).isPresent()).findFirst();
     }
 
     @Override
-    public Optional<Instrument> findByIsin(String isin) {
-      return store.values().stream().filter(i -> i.getIsin().filter(isin::equalsIgnoreCase).isPresent()).findFirst();
+    public Optional<Instrument> findByIsin(String isin, UUID ownerUserId) {
+      return store.values().stream()
+        .filter(i -> java.util.Objects.equals(i.getOwnerUserId().orElse(null), ownerUserId))
+        .filter(i -> i.getIsin().filter(isin::equalsIgnoreCase).isPresent()).findFirst();
+    }
+
+    @Override
+    public List<Instrument> findVisibleTo(UUID userId) {
+      return store.values().stream().filter(i -> i.isVisibleTo(userId)).toList();
+    }
+
+    @Override
+    public List<Instrument> findGlobal() {
+      return store.values().stream().filter(Instrument::isGlobal).toList();
     }
   }
 }
