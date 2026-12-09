@@ -79,7 +79,6 @@ public class PortfolioService {
   private static void applyTrade(Map<UUID, Position> positions, Transaction transaction) {
     Instrument instrument = transaction.getInstrument().orElseThrow(() -> invalidTrade(transaction, "instrument is missing"));
     BigDecimal quantity = transaction.getQuantity().orElseThrow(() -> invalidTrade(transaction, "quantity is missing"));
-    BigDecimal grossAmount = transaction.getGrossAmount();
     Position position = positions.computeIfAbsent(instrument.getId(), ignored -> new Position(instrument, transaction.getCurrency()));
     if (position.currency != transaction.getCurrency()) {
       throw invalidTrade(transaction, "trade currency differs from the other transactions for this instrument");
@@ -87,7 +86,7 @@ public class PortfolioService {
 
     if (transaction.getTransactionType() == TransactionType.BUY) {
       position.shares = position.shares.add(quantity);
-      position.costBasis = position.costBasis.add(grossAmount);
+      position.costBasis = position.costBasis.add(transaction.acquisitionCost());
       return;
     }
 
@@ -96,7 +95,7 @@ public class PortfolioService {
     }
     BigDecimal averageCost = position.costBasis.divide(position.shares, MATH_CONTEXT);
     BigDecimal removedCost = averageCost.multiply(quantity, MATH_CONTEXT);
-    position.realizedGain = position.realizedGain.add(grossAmount.subtract(removedCost));
+    position.realizedGain = position.realizedGain.add(transaction.disposalProceeds().subtract(removedCost));
     position.shares = position.shares.subtract(quantity);
     position.costBasis = position.costBasis.subtract(removedCost);
     if (position.shares.signum() == 0) {

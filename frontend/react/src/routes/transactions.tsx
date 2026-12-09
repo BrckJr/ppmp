@@ -1,14 +1,17 @@
-import { useCallback, useEffect, useState } from "react";
-import { ArrowDownLeft, ArrowUpRight, Coins, Receipt, Trash2, Wallet } from "lucide-react";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ArrowDownLeft, ArrowUpRight, Coins, Percent, Receipt, Trash2, Wallet } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { KpiCard } from "../components/KpiCard";
 import { TransactionDialog } from "../components/TransactionDialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { cn } from "../lib/utils";
 import { formatCurrencyPrecise } from "../lib/portfolio-data";
-import { API_BASE_TRANSACTIONS as API_BASE } from "./routes";
-import { apiFetch } from "../lib/api-client";
-import type { TransactionType, TransactionDto, TransactionMetricsDto } from "../api/generated/types.gen";
+import { deleteApiTransactionsById, getApiAccounts, getApiTransactions, getApiTransactionsMetrics } from "../api/generated";
+import type { TransactionType } from "../api/generated/types.gen";
+import { apiErrorMessage } from "../lib/api-errors";
+import { isoCurrency } from "../lib/currency";
+import { ACCOUNTS_QUERY_KEY } from "../lib/query-client";
 
 const TYPE_CONFIG: Record<TransactionType, { badgeStyle: string; isInflow: boolean }> = {
   BUY: { badgeStyle: "bg-accent/15 text-accent", isInflow: false },
@@ -19,144 +22,92 @@ const TYPE_CONFIG: Record<TransactionType, { badgeStyle: string; isInflow: boole
 };
 
 const TRANSACTION_TYPES = Object.keys(TYPE_CONFIG) as TransactionType[];
-
-async function fetchTransactions(typeFilter?: string): Promise<TransactionDto[]> {
-  const url = typeFilter && typeFilter !== "all" 
-    ? `${API_BASE}?type=${encodeURIComponent(typeFilter)}` 
-    : API_BASE;
-  const res = await apiFetch(url);
-  if (!res.ok) throw new Error("Failed to fetch transactions");
-  return res.json();
-}
-
-async function fetchMetrics(period = "ytd"): Promise<TransactionMetricsDto> {
-  const res = await apiFetch(`${API_BASE}/metrics?period=${period}`);
-  if (!res.ok) throw new Error("Failed to fetch transaction metrics");
-  return res.json();
-}
-
-async function deleteTransactionApi(id: string): Promise<void> {
-  const res = await apiFetch(`${API_BASE}/${id}`, { method: "DELETE" });
-  if (!res.ok) throw new Error("Failed to delete transaction");
-}
+const ALL = "all";
+const METRICS_PERIOD = "ytd";
 
 export default function TransactionsPage() {
-  const [filter, setFilter] = useState<"all" | TransactionType>("all");
-  const [txs, setTxs] = useState<TransactionDto[]>([]);
-  const [metrics, setMetrics] = useState<TransactionMetricsDto>();
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const queryClient = useQueryClient();
+  const [typeFilter, setTypeFilter] = useState<typeof ALL | TransactionType>(ALL);
+  const [accountFilter, setAccountFilter] = useState<string>(ALL);
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     document.title = "Transactions — Meridian";
   }, []);
 
-  // Manual refresh trigger after creating or deleting records
-  const refreshData = useCallback(async (typeFilter: string) => {
-    setIsLoading(true);
-    try {
-      const [transactionsData, metricsData] = await Promise.all([
-        fetchTransactions(typeFilter),
-        fetchMetrics("ytd"),
-      ]);
-      setTxs(transactionsData);
-      setMetrics(metricsData);
-    } catch (err) {
-      console.error("Error refreshing data:", err);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
+  const transactions = useQuery({
+    queryKey: ["transactions", typeFilter, accountFilter],
+    queryFn: async () =>
+      (
+        await getApiTransactions({
+          query: {
+            type: typeFilter === ALL ? undefined : typeFilter,
+            accountId: accountFilter === ALL ? undefined : accountFilter,
+          },
+          throwOnError: true,
+        })
+      ).data,
+  });
+  const metrics = useQuery({
+    queryKey: ["transactionMetrics", METRICS_PERIOD],
+    queryFn: async () => (await getApiTransactionsMetrics({ query: { period: METRICS_PERIOD }, throwOnError: true })).data,
+  });
+  const accounts = useQuery({
+    queryKey: ACCOUNTS_QUERY_KEY,
+    queryFn: async () => (await getApiAccounts({ throwOnError: true })).data,
+  });
 
-  // Fetch transactions and metrics in parallel on filter change (race-condition safe)
-  useEffect(() => {
-    let ignore = false;
+  const refresh = () => {
+    void queryClient.invalidateQueries({ queryKey: ["transactions"] });
+    void queryClient.invalidateQueries({ queryKey: ["transactionMetrics"] });
+  };
 
-    async function loadData() {
-      setIsLoading(true);
-      try {
-        const [transactionsData, metricsData] = await Promise.all([
-          fetchTransactions(filter),
-          fetchMetrics("ytd"),
-        ]);
-        if (!ignore) {
-          setTxs(transactionsData);
-          setMetrics(metricsData);
-        }
-      } catch (err) {
-        if (!ignore) console.error("Error loading transaction page data:", err);
-      } finally {
-        if (!ignore) setIsLoading(false);
-      }
-    }
-
-    loadData();
-
-    return () => {
-      ignore = true;
-    };
-  }, [filter]);
-
-  // Handle Delete Action
   const handleDelete = async (id?: string) => {
-    if (!id) return;
-    if (!window.confirm("Are you sure you want to delete this transaction?")) return;
-    
+    if (!id || !window.confirm("Are you sure you want to delete this transaction?")) return;
     setDeletingId(id);
-    try {
-      await deleteTransactionApi(id);
-      // Optimistic update + recalculate backend metrics
-      setTxs((current) => current.filter((t) => t.id !== id));
-      const updatedMetrics = await fetchMetrics("ytd");
-      setMetrics(updatedMetrics);
-    } catch (err) {
-      alert("Failed to delete transaction. Please try again.");
-      console.error(err);
-    } finally {
-      setDeletingId(null);
-    }
+    setError(null);
+    const { error: apiError } = await deleteApiTransactionsById({ path: { id } });
+    setDeletingId(null);
+    if (apiError) setError(apiErrorMessage(apiError, "The transaction could not be deleted."));
+    refresh();
   };
 
-  const handleCreated = () => {
-    refreshData(filter);
-  };
+  const txs = transactions.data ?? [];
+  const m = metrics.data;
+  const baseCurrency = isoCurrency(m?.currency);
+  const formatBase = (value: number) => formatCurrencyPrecise(value, baseCurrency);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6">
-      <PageHeader 
-        title="Transactions" 
-        subtitle="All activity, settlement details, and history" 
-        actions={<TransactionDialog onCreate={handleCreated} />} 
+      <PageHeader
+        title="Transactions"
+        subtitle="All activity, settlement details, and history"
+        actions={<TransactionDialog onCreate={refresh} />}
       />
 
-      {/* Top KPI Metrics Cards — Direct non-optional field access */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <KpiCard 
-          label="Total Dividends (YTD)" 
-          value={metrics ? formatCurrencyPrecise(metrics.totalDividends) : "—"} 
-          trend="up" 
-          icon={Coins} 
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <KpiCard label="Total Dividends (YTD)" value={m ? formatBase(m.totalDividends) : "—"} trend="up" icon={Coins} />
+        <KpiCard
+          label="Net Capital Inflow (YTD)"
+          value={m ? formatBase(m.netCapitalInflow) : "—"}
+          trend={m && m.netCapitalInflow >= 0 ? "up" : "down"}
+          icon={Wallet}
         />
-        <KpiCard 
-          label="Net Capital Inflow" 
-          value={metrics ? formatCurrencyPrecise(metrics.netCapitalInflow) : "—"} 
-          trend={metrics && metrics.netCapitalInflow >= 0 ? "up" : "down"} 
-          icon={Wallet} 
-        />
-        <KpiCard 
-          label="Trading Volume" 
-          value={metrics ? formatCurrencyPrecise(metrics.totalVolume) : "—"} 
-          trend="up" 
-          icon={Receipt} 
-        />
+        <KpiCard label="Trading Volume (YTD)" value={m ? formatBase(m.totalVolume) : "—"} trend="up" icon={Receipt} />
+        <KpiCard label="Fees & Taxes (YTD)" value={m ? formatBase(m.totalFees + m.totalTaxes) : "—"} trend="down" icon={Percent} />
       </div>
+      {m && !m.complete && (
+        <p className="mt-2 text-xs text-warning-foreground">
+          Some transactions are missing from these totals because no FX rate into {baseCurrency} is stored yet (see Market Data).
+        </p>
+      )}
 
-      {/* Filter Options */}
-      <div className="mt-6 mb-4 flex items-center gap-3">
-        <Select value={filter} onValueChange={(v) => setFilter(v as typeof filter)}>
+      <div className="mt-6 mb-4 flex flex-wrap items-center gap-3">
+        <Select value={typeFilter} onValueChange={(v) => setTypeFilter(v as typeof typeFilter)}>
           <SelectTrigger className="w-48"><SelectValue placeholder="Select type" /></SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All types</SelectItem>
+            <SelectItem value={ALL}>All types</SelectItem>
             {TRANSACTION_TYPES.map((type) => (
               <SelectItem key={type} value={type}>
                 {type.charAt(0) + type.slice(1).toLowerCase()}
@@ -164,10 +115,21 @@ export default function TransactionsPage() {
             ))}
           </SelectContent>
         </Select>
+        <Select value={accountFilter} onValueChange={setAccountFilter}>
+          <SelectTrigger className="w-56"><SelectValue placeholder="Select account" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value={ALL}>All accounts</SelectItem>
+            {(accounts.data ?? []).map((account) => (
+              <SelectItem key={account.id} value={account.id!}>
+                {account.name}{account.archived ? " (archived)" : ""}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
         <span className="text-sm text-muted-foreground">{txs.length} entries</span>
       </div>
+      {error && <p className="mb-3 text-sm text-destructive">{error}</p>}
 
-      {/* Transaction Table */}
       <div className="overflow-hidden rounded-lg border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="border-b bg-muted/40 text-xs uppercase tracking-wider text-muted-foreground">
@@ -175,53 +137,57 @@ export default function TransactionsPage() {
               <th className="px-4 py-3 text-left font-medium">Date</th>
               <th className="px-4 py-3 text-left font-medium">Type</th>
               <th className="px-4 py-3 text-left font-medium">Asset</th>
+              <th className="px-4 py-3 text-left font-medium">Account</th>
               <th className="px-4 py-3 text-right font-medium">Quantity</th>
               <th className="px-4 py-3 text-right font-medium">Unit Price</th>
+              <th className="px-4 py-3 text-right font-medium">Fees / Tax</th>
               <th className="px-4 py-3 text-right font-medium">Gross Amount</th>
               <th className="px-4 py-3 text-center font-medium w-12">Actions</th>
             </tr>
           </thead>
           <tbody>
-            {isLoading ? (
+            {transactions.isLoading ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  Loading transactions...
-                </td>
+                <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">Loading transactions...</td>
+              </tr>
+            ) : transactions.isError ? (
+              <tr>
+                <td colSpan={9} className="px-4 py-8 text-center text-destructive">Transactions could not be loaded.</td>
               </tr>
             ) : txs.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                  No transactions found.
-                </td>
+                <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">No transactions found.</td>
               </tr>
             ) : (
               txs.map((t, idx) => {
-                const typeKey = t.type ?? "BUY";
-                const config = TYPE_CONFIG[typeKey];
-                
-                // Format ISO timestamp string (e.g., 2022-03-10T16:15:50Z) to YYYY-MM-DD
+                const config = TYPE_CONFIG[t.type];
+                const currency = isoCurrency(t.currency);
+                const format = (value: number) => formatCurrencyPrecise(value, currency);
+                const costs = (t.fee ?? 0) + (t.tax ?? 0);
                 const formattedDate = t.timestamp ? String(t.timestamp).split("T")[0] : "—";
 
                 return (
-                  <tr key={t.id ?? idx} className="border-b transition-colors last:border-0 hover:bg-muted/30">
+                  <tr key={t.id ?? idx} className="border-b transition-colors last:border-0 hover:bg-muted/30" title={t.comment ?? undefined}>
                     <td className="px-4 py-3 tabular-nums text-muted-foreground">{formattedDate}</td>
                     <td className="px-4 py-3">
                       <span className={cn("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium", config.badgeStyle)}>
                         {config.isInflow ? <ArrowDownLeft className="h-3 w-3" /> : <ArrowUpRight className="h-3 w-3" />}
-                        {typeKey}
+                        {t.type}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       {t.ticker ? <span className="font-mono font-semibold">{t.ticker}</span> : <span className="text-muted-foreground">—</span>}
                     </td>
+                    <td className="px-4 py-3 text-muted-foreground">{t.accountName ?? "—"}</td>
                     <td className="px-4 py-3 text-right tabular-nums">{t.quantity ?? "—"}</td>
-                    <td className="px-4 py-3 text-right tabular-nums">{t.unitPrice !== undefined ? formatCurrencyPrecise(t.unitPrice) : "—"}</td>
+                    <td className="px-4 py-3 text-right tabular-nums">{t.unitPrice !== undefined ? format(t.unitPrice) : "—"}</td>
+                    <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">{costs > 0 ? format(costs) : "—"}</td>
                     <td className={cn("px-4 py-3 text-right font-medium tabular-nums", config.isInflow ? "text-success" : "text-foreground")}>
-                      {config.isInflow ? "+" : "-"}{formatCurrencyPrecise(t.grossAmount ?? 0)}
+                      {config.isInflow ? "+" : "-"}{format(t.grossAmount ?? 0)}
                     </td>
                     <td className="px-4 py-3 text-center">
                       <button
-                        onClick={() => handleDelete(t.id)}
+                        onClick={() => void handleDelete(t.id)}
                         disabled={deletingId === t.id}
                         className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors disabled:opacity-50"
                         title="Delete transaction"

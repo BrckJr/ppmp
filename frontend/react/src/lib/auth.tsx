@@ -7,6 +7,8 @@ export interface AuthUser {
   username: string;
   email: string;
   role: "USER" | "ADMIN";
+  /** Currency the whole wealth is reported in (backend enum, e.g. "EUR" or "YEN"). */
+  baseCurrency: string;
 }
 
 type AuthStatus = "loading" | "authenticated" | "anonymous";
@@ -17,6 +19,8 @@ interface AuthContextValue {
   login: (identifier: string, password: string) => Promise<void>;
   register: (username: string, email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Replaces the signed-in user after a profile change (e.g. new base currency). */
+  updateUser: (user: AuthUser) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -114,7 +118,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [clearSession]);
 
-  const value = useMemo(() => ({ user, status, login, register, logout }), [user, status, login, register, logout]);
+  const updateUser = useCallback((next: AuthUser) => {
+    setUser(next);
+    // Values in the base currency are now stale
+    void queryClient.invalidateQueries();
+  }, []);
+
+  const value = useMemo(
+    () => ({ user, status, login, register, logout, updateUser }),
+    [user, status, login, register, logout, updateUser],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

@@ -12,9 +12,10 @@ public interface TransactionMetricsDtoMapper {
       metrics.totalDividends(),
       metrics.netCapitalInflow(),
       metrics.totalVolume(),
-      metrics.currency().name()
+      metrics.totalFees(),
+      metrics.totalTaxes(),
+      metrics.currency().name(),
+      metrics.complete()
     );
   }
-
-  TransactionMetrics toDomain(TransactionMetricsDto transactionMetricsDto);
 }

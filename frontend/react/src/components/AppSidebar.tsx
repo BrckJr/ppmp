@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router";
-import { LayoutDashboard, TrendingUp, Wallet, ArrowLeftRight, Eye, ShieldAlert, PieChart, Database } from "lucide-react";
+import { LayoutDashboard, TrendingUp, Wallet, ArrowLeftRight, Eye, ShieldAlert, PieChart, Database, Landmark } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -17,6 +17,7 @@ const items = [
   { title: "Performance", url: "/performance", icon: TrendingUp },
   { title: "Holdings", url: "/holdings", icon: Wallet },
   { title: "Transactions", url: "/transactions", icon: ArrowLeftRight },
+  { title: "Accounts", url: "/accounts", icon: Landmark },
   { title: "Watchlist", url: "/watchlist", icon: Eye },
   { title: "Risk Analytics", url: "/risk", icon: ShieldAlert },
   { title: "Market Data", url: "/market-data", icon: Database },

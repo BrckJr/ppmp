@@ -17,6 +17,10 @@ public class TransactionEntity extends BaseEntity {
   @Column(name = "user_uuid")
   private UUID userId;
 
+  // Plain id instead of an association: accounts and transactions are only linked by the foreign key
+  @Column(name = "account_uuid")
+  private UUID accountId;
+
   @ManyToOne(fetch = FetchType.EAGER)
   @JoinColumn(name = "instrument_uuid")
   private InstrumentEntity instrument;
@@ -41,6 +45,14 @@ public class TransactionEntity extends BaseEntity {
   private BigDecimal grossAmount;
 
   @NotNull
+  @Column(name = "fee", nullable = false, precision = 19, scale = 6)
+  private BigDecimal fee = BigDecimal.ZERO;
+
+  @NotNull
+  @Column(name = "tax", nullable = false, precision = 19, scale = 6)
+  private BigDecimal tax = BigDecimal.ZERO;
+
+  @NotNull
   @Enumerated(EnumType.STRING)
   @Column(name = "currency", nullable = false, length = 3)
   private Currency currency;
@@ -55,6 +67,30 @@ public class TransactionEntity extends BaseEntity {
 
   public void setUserId(UUID userId) {
     this.userId = userId;
+  }
+
+  public UUID getAccountId() {
+    return accountId;
+  }
+
+  public void setAccountId(UUID accountId) {
+    this.accountId = accountId;
+  }
+
+  public BigDecimal getFee() {
+    return fee;
+  }
+
+  public void setFee(BigDecimal fee) {
+    this.fee = fee;
+  }
+
+  public BigDecimal getTax() {
+    return tax;
+  }
+
+  public void setTax(BigDecimal tax) {
+    this.tax = tax;
   }
 
   public InstrumentEntity getInstrument() {

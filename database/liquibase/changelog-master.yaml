@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       file: changeset_02/changelog-master.yaml
       relativeToChangelogFile: true
+  - include:
+      file: changeset_03/changelog-master.yaml
+      relativeToChangelogFile: true

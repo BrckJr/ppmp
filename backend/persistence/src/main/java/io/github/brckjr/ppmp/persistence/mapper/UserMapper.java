@@ -23,7 +23,8 @@ public interface UserMapper extends BaseMapper<User, UserEntity> {
                 entity.getLastName(),
                 entity.getUserStatus(),
                 entity.getPasswordHash(),
-                entity.getRole()
+                entity.getRole(),
+                entity.getBaseCurrency()
         );
     }
 
@@ -43,6 +44,7 @@ public interface UserMapper extends BaseMapper<User, UserEntity> {
         entity.setUserStatus(model.getUserStatus().orElse(null));
         entity.setPasswordHash(model.getPasswordHash().orElse(null));
         entity.setRole(model.getRole());
+        entity.setBaseCurrency(model.getBaseCurrency());
         return entity;
     }
 
@@ -58,5 +60,6 @@ public interface UserMapper extends BaseMapper<User, UserEntity> {
         entity.setLastName(model.getLastName().orElse(null));
         entity.setUserStatus(model.getUserStatus().orElse(null));
         entity.setPasswordHash(model.getPasswordHash().orElse(null));
+        entity.setBaseCurrency(model.getBaseCurrency());
     }
 }

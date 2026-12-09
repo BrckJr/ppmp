@@ -40,6 +40,11 @@ public abstract class BaseModel {
     return updatedAt;
   }
 
+  /** Marks the model as changed; call from every mutating domain behavior. */
+  protected void touch() {
+    this.updatedAt = OffsetDateTime.now();
+  }
+
   @Override
   public final boolean equals(Object o) {
     return o instanceof BaseModel b && id.equals(b.id);

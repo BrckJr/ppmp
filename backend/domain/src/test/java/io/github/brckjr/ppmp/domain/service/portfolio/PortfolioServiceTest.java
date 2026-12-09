@@ -8,16 +8,14 @@ import io.github.brckjr.ppmp.domain.model.instrument.InstrumentPrice;
 import io.github.brckjr.ppmp.domain.model.transaction.Transaction;
 import io.github.brckjr.ppmp.domain.repository.TransactionRepository;
 import io.github.brckjr.ppmp.domain.testsupport.InMemoryInstrumentPriceRepository;
-import io.github.brckjr.ppmp.domain.testsupport.InMemoryRepository;
+import io.github.brckjr.ppmp.domain.testsupport.InMemoryTransactionRepository;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -52,6 +50,23 @@ class PortfolioServiceTest {
     assertThat(holding.unrealizedGainPct()).isEqualByComparingTo("11.11111111111111111111111111111111");
     assertThat(holding.realizedGain()).isEqualByComparingTo("100");
     assertThat(holding.priceAvailable()).isTrue();
+  }
+
+  @Test
+  void includesFeesAndBuyTaxesInCostBasisAndFeesInRealizedGain() {
+    Instrument instrument = instrument("FEE");
+    transactions.persist(Transaction.create(USER, null, OffsetDateTime.parse("2026-01-01T00:00:00Z"), TransactionType.BUY, instrument,
+        decimal("100"), decimal("10"), decimal("1000"), decimal("5"), decimal("2"), Currency.USD, null));
+    // Withholding tax on the sale does not reduce the pre-tax realized gain
+    transactions.persist(Transaction.create(USER, null, OffsetDateTime.parse("2026-01-02T00:00:00Z"), TransactionType.SELL, instrument,
+        decimal("120"), decimal("5"), decimal("600"), decimal("3"), decimal("20"), Currency.USD, null));
+
+    HoldingDetail holding = service.getHolding(USER, "FEE").orElseThrow();
+
+    assertThat(holding.shares()).isEqualByComparingTo("5");
+    assertThat(holding.costBasis()).isEqualByComparingTo("503.5");
+    assertThat(holding.avgCost()).isEqualByComparingTo("100.7");
+    assertThat(holding.realizedGain()).isEqualByComparingTo("93.5");
   }
 
   @Test
@@ -119,8 +134,4 @@ class PortfolioServiceTest {
     return new BigDecimal(value);
   }
 
-  private static final class InMemoryTransactionRepository extends InMemoryRepository<Transaction> implements TransactionRepository {
-    @Override public List<Transaction> findByUserId(UUID userId) { return findAll().stream().filter(t -> t.getUserId().equals(userId)).toList(); }
-    @Override public Optional<Transaction> findByIdAndUserId(UUID id, UUID userId) { return findById(id).filter(t -> t.getUserId().equals(userId)); }
-  }
 }

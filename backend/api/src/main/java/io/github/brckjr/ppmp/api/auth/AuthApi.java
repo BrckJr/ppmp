@@ -3,10 +3,12 @@ package io.github.brckjr.ppmp.api.auth;
 import io.github.brckjr.ppmp.api.auth.dto.LoginRequestDto;
 import io.github.brckjr.ppmp.api.auth.dto.RegisterRequestDto;
 import io.github.brckjr.ppmp.api.auth.dto.UserDto;
+import io.github.brckjr.ppmp.api.auth.dto.UserPreferencesDto;
 import jakarta.validation.Valid;
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.GET;
 import jakarta.ws.rs.POST;
+import jakarta.ws.rs.PUT;
 import jakarta.ws.rs.Path;
 import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
@@ -51,4 +53,11 @@ public interface AuthApi {
   @APIResponse(responseCode = "200", description = "Success", content = @Content(schema = @Schema(implementation = UserDto.class)))
   @APIResponse(responseCode = "401", description = "Not signed in")
   UserDto me();
+
+  @PUT
+  @Path("/me/preferences")
+  @Operation(summary = "Update preferences", description = "Changes the preferences of the signed-in user (e.g. the base currency all values are reported in)")
+  @APIResponse(responseCode = "200", description = "Updated", content = @Content(schema = @Schema(implementation = UserDto.class)))
+  @APIResponse(responseCode = "400", description = "Invalid payload")
+  UserDto updatePreferences(@Valid UserPreferencesDto preferences);
 }

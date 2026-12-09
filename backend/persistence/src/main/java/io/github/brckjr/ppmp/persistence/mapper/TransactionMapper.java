@@ -24,12 +24,15 @@ public interface TransactionMapper extends BaseMapper<Transaction, TransactionEn
         entity.getCreatedAt(),
         entity.getUpdatedAt(),
         entity.getUserId(),
+        entity.getAccountId(),
         entity.getTimestamp(),
         entity.getTransactionType(),
         instrumentMapper().toModel(entity.getInstrument()),
         entity.getUnitPrice(),
         entity.getQuantity(),
         entity.getGrossAmount(),
+        entity.getFee(),
+        entity.getTax(),
         entity.getCurrency(),
         entity.getComment()
     );
@@ -45,6 +48,9 @@ public interface TransactionMapper extends BaseMapper<Transaction, TransactionEn
     entity.setCreatedAt(model.getCreatedAt());
     entity.setUpdatedAt(model.getUpdatedAt());
     entity.setUserId(model.getUserId());
+    entity.setAccountId(model.getAccountId().orElse(null));
+    entity.setFee(model.getFee());
+    entity.setTax(model.getTax());
     entity.setInstrument(instrumentMapper().toEntity(model.getInstrument().orElse(null)));
     entity.setTransactionType(model.getTransactionType());
     entity.setTimestamp(model.getTimestamp());
@@ -62,6 +68,9 @@ public interface TransactionMapper extends BaseMapper<Transaction, TransactionEn
       return;
     }
     entity.setUpdatedAt(model.getUpdatedAt());
+    entity.setAccountId(model.getAccountId().orElse(null));
+    entity.setFee(model.getFee());
+    entity.setTax(model.getTax());
     entity.setInstrument(instrumentMapper().toEntity(model.getInstrument().orElse(null)));
     entity.setTransactionType(model.getTransactionType());
     entity.setTimestamp(model.getTimestamp());

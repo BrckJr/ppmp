@@ -28,6 +28,7 @@ public interface TransactionApi {
   @APIResponse(responseCode = "200", description = "Success")
   List<TransactionDto> getAllTransactions(
     @QueryParam("type") @Parameter(description = "Filter by transaction type") TransactionType type,
+    @QueryParam("accountId") @Parameter(description = "Filter by account") UUID accountId,
     @QueryParam("limit") @DefaultValue("50") @Parameter(description = "Page size limit") int limit,
     @QueryParam("offset") @DefaultValue("0") @Parameter(description = "Pagination offset") int offset
   );
@@ -41,7 +42,7 @@ public interface TransactionApi {
 
   @GET
   @Path("/metrics")
-  @Operation(summary = "Get transaction metrics", description = "Computes aggregated top-level KPIs for dashboard display")
+  @Operation(summary = "Get transaction metrics", description = "Computes aggregated top-level KPIs in the user's base currency")
   @APIResponse(responseCode = "200", description = "Success", content = @Content(schema = @Schema(implementation = TransactionMetricsDto.class)))
   TransactionMetricsDto getTransactionMetrics(
     @QueryParam("period") @DefaultValue("ytd") @Parameter(description = "Timeframe for metrics: 'ytd', '1y', 'all'") String period
@@ -51,11 +52,11 @@ public interface TransactionApi {
   @Path("")
   @Operation(summary = "Create transaction", description = "Records a new transaction or cash activity")
   @APIResponse(
-    responseCode = "201",
+    responseCode = "200",
     description = "Created successfully",
     content = @Content(schema = @Schema(implementation = TransactionDto.class))
   )
-  @APIResponse(responseCode = "400", description = "Invalid payload")
+  @APIResponse(responseCode = "400", description = "Invalid payload, unknown instrument or unknown / archived account")
   TransactionDto createTransaction(@Valid TransactionDto newTransaction);
 
   @DELETE
