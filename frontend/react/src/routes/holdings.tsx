@@ -1,14 +1,18 @@
 import { Link } from "react-router";
 import { useMemo, useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { ArrowUpDown, Search } from "lucide-react";
 import { PageHeader } from "../components/PageHeader";
 import { Input } from "../components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Badge } from "../components/ui/badge";
 import { cn } from "../lib/utils";
-import { formatCurrencyPrecise, formatPercent, holdings, holdingGain, holdingGainPct, holdingValue } from "../lib/portfolio-data";
+import { getApiHoldings } from "../api/generated";
+import type { AssetClass } from "../api/generated/types.gen";
+import { enumLabel, formatCurrencyPrecise, formatPercent } from "../lib/format";
 
 type SortKey = "ticker" | "value" | "gain" | "gainPct";
+const ASSET_CLASSES: AssetClass[] = ["STOCKS", "ETFS", "BONDS", "CRYPTO"];
 
 export default function HoldingsPage() {
   const [query, setQuery] = useState("");
@@ -16,28 +20,41 @@ export default function HoldingsPage() {
   const [sortKey, setSortKey] = useState<SortKey>("value");
   const [dir, setDir] = useState<"asc" | "desc">("desc");
 
-  // Since we are in a clean SPA, we handle document titles directly inside useEffect
   useEffect(() => {
     document.title = "Holdings — Meridian";
   }, []);
+
+  const holdingsQuery = useQuery({
+    queryKey: ["holdings"],
+    queryFn: async () => (await getApiHoldings({ throwOnError: true })).data,
+  });
+  const holdings = useMemo(() => holdingsQuery.data?.holdings ?? [], [holdingsQuery.data]);
 
   const rows = useMemo(() => {
     const filtered = holdings.filter((h) => {
       if (assetFilter !== "all" && h.assetClass !== assetFilter) return false;
       if (!query) return true;
       const q = query.toLowerCase();
-      return h.ticker.toLowerCase().includes(q) || h.name.toLowerCase().includes(q);
+      return (h.ticker ?? "").toLowerCase().includes(q) || (h.name ?? "").toLowerCase().includes(q);
     });
-    return filtered.sort((a, b) => {
-      const mult = dir === "asc" ? 1 : -1;
+    // Positions without a market price sort last; values are in each position's own currency
+    const metric = (h: (typeof holdings)[number]) => {
       switch (sortKey) {
-        case "ticker": return a.ticker.localeCompare(b.ticker) * mult;
-        case "value": return (holdingValue(a) - holdingValue(b)) * mult;
-        case "gain": return (holdingGain(a) - holdingGain(b)) * mult;
-        case "gainPct": return (holdingGainPct(a) - holdingGainPct(b)) * mult;
+        case "value": return h.marketValue;
+        case "gain": return h.unrealizedGain;
+        case "gainPct": return h.unrealizedGainPct;
+        default: return undefined;
       }
+    };
+    return [...filtered].sort((a, b) => {
+      const mult = dir === "asc" ? 1 : -1;
+      if (sortKey === "ticker") return (a.ticker ?? "").localeCompare(b.ticker ?? "") * mult;
+      const left = metric(a);
+      const right = metric(b);
+      if (left == null || right == null) return left == null ? (right == null ? 0 : 1) : -1;
+      return (left - right) * mult;
     });
-  }, [query, assetFilter, sortKey, dir]);
+  }, [holdings, query, assetFilter, sortKey, dir]);
 
   function toggleSort(k: SortKey) {
     if (sortKey === k) setDir(dir === "asc" ? "desc" : "asc");
@@ -46,7 +63,7 @@ export default function HoldingsPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <PageHeader title="Holdings" subtitle={`${holdings.length} positions`} />
+      <PageHeader title="Holdings" subtitle={`${holdings.length} open positions · values in each position’s currency`} />
 
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative flex-1 min-w-64">
@@ -57,10 +74,9 @@ export default function HoldingsPage() {
           <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="all">All asset classes</SelectItem>
-            <SelectItem value="Stocks">Stocks</SelectItem>
-            <SelectItem value="ETFs">ETFs</SelectItem>
-            <SelectItem value="Bonds">Bonds</SelectItem>
-            <SelectItem value="Crypto">Crypto</SelectItem>
+            {ASSET_CLASSES.map((assetClass) => (
+              <SelectItem key={assetClass} value={assetClass}>{enumLabel(assetClass)}</SelectItem>
+            ))}
           </SelectContent>
         </Select>
       </div>
@@ -80,30 +96,40 @@ export default function HoldingsPage() {
           </thead>
           <tbody>
             {rows.map((h) => {
-              const gain = holdingGain(h);
-              const pct = holdingGainPct(h);
+              const currency = h.currency ?? "EUR";
+              const gain = h.unrealizedGain;
+              const pct = h.unrealizedGainPct;
               return (
-                <tr key={h.ticker} className="border-b transition-colors last:border-0 hover:bg-muted/30">
+                <tr key={h.id ?? h.ticker} className="border-b transition-colors last:border-0 hover:bg-muted/30">
                   <td className="px-4 py-3">
-                    {/* CHANGED: Swapped TanStack params syntax for React Router string template */}
-                    <Link to={`/holdings/${h.ticker}`} className="font-mono font-semibold text-foreground hover:text-accent">
+                    <Link to={`/holdings/${encodeURIComponent(h.ticker ?? "")}`} className="font-mono font-semibold text-foreground hover:text-accent">
                       {h.ticker}
                     </Link>
                   </td>
                   <td className="px-4 py-3">
                     <div className="font-medium">{h.name}</div>
-                    <Badge variant="secondary" className="mt-0.5 text-[10px]">{h.assetClass}</Badge>
+                    {h.assetClass && <Badge variant="secondary" className="mt-0.5 text-[10px]">{enumLabel(h.assetClass)}</Badge>}
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">{h.shares}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">{formatCurrencyPrecise(h.price)}</td>
-                  <td className="px-4 py-3 text-right font-medium tabular-nums">{formatCurrencyPrecise(holdingValue(h))}</td>
-                  <td className={cn("px-4 py-3 text-right tabular-nums", gain >= 0 ? "text-success" : "text-destructive")}>{gain >= 0 ? "+" : ""}{formatCurrencyPrecise(gain)}</td>
-                  <td className={cn("px-4 py-3 text-right font-medium tabular-nums", pct >= 0 ? "text-success" : "text-destructive")}>{formatPercent(pct)}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">
+                    {h.price != null ? formatCurrencyPrecise(h.price, currency) : <span className="text-muted-foreground" title="No market price imported yet">—</span>}
+                  </td>
+                  <td className="px-4 py-3 text-right font-medium tabular-nums">{h.marketValue != null ? formatCurrencyPrecise(h.marketValue, currency) : "—"}</td>
+                  <td className={cn("px-4 py-3 text-right tabular-nums", gain == null ? "text-muted-foreground" : gain >= 0 ? "text-success" : "text-destructive")}>
+                    {gain == null ? "—" : `${gain >= 0 ? "+" : ""}${formatCurrencyPrecise(gain, currency)}`}
+                  </td>
+                  <td className={cn("px-4 py-3 text-right font-medium tabular-nums", pct == null ? "text-muted-foreground" : pct >= 0 ? "text-success" : "text-destructive")}>
+                    {pct == null ? "—" : formatPercent(pct)}
+                  </td>
                 </tr>
               );
             })}
             {rows.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">No matches</td></tr>
+              <tr>
+                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                  {holdingsQuery.isLoading ? "Loading holdings…" : holdingsQuery.isError ? "Holdings could not be loaded." : holdings.length === 0 ? "No open positions yet." : "No matches"}
+                </td>
+              </tr>
             )}
           </tbody>
         </table>

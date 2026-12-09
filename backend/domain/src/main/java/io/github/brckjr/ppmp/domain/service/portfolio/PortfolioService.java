@@ -5,6 +5,7 @@ import io.github.brckjr.ppmp.common.enums.Currency;
 import io.github.brckjr.ppmp.domain.model.holding.HoldingDetail;
 import io.github.brckjr.ppmp.domain.model.holding.Holdings;
 import io.github.brckjr.ppmp.domain.model.instrument.Instrument;
+import io.github.brckjr.ppmp.domain.model.instrument.InstrumentClassification;
 import io.github.brckjr.ppmp.domain.model.instrument.InstrumentPrice;
 import io.github.brckjr.ppmp.domain.model.transaction.Transaction;
 import io.github.brckjr.ppmp.domain.repository.InstrumentPriceRepository;
@@ -134,7 +135,7 @@ public class PortfolioService {
       instrument.getId(),
       ticker,
       name,
-      parseEnum(Sector.class, instrument.getSector().orElse(null)),
+      InstrumentClassification.sector(instrument).orElse(null),
       position.shares,
       position.costBasis.divide(position.shares, MATH_CONTEXT),
       currentPrice,
@@ -143,8 +144,8 @@ public class PortfolioService {
       unrealizedGainPct,
       position.currency,
       currentPrice,
-      parseAssetClass(instrument.getType().orElse(null)),
-      parseEnum(Region.class, instrument.getRegion().orElse(null)),
+      InstrumentClassification.assetClass(instrument).orElse(null),
+      InstrumentClassification.region(instrument).orElse(null),
       null,
       null,
       null,
@@ -164,34 +165,6 @@ public class PortfolioService {
 
   private static boolean currencyMatches(Currency currency, String quoteCurrency) {
     return currency != null && Currency.fromCode(quoteCurrency).filter(currency::equals).isPresent();
-  }
-
-  private static AssetClass parseAssetClass(String value) {
-    if (value == null) {
-      return null;
-    }
-    String normalized = value.trim().toUpperCase(Locale.ROOT);
-    if (normalized.equals("STOCK") || normalized.equals("EQUITY")) {
-      normalized = "STOCKS";
-    } else if (normalized.equals("ETF")) {
-      normalized = "ETFS";
-    } else if (normalized.equals("BOND")) {
-      normalized = "BONDS";
-    } else if (normalized.equals("DERIVATIVE")) {
-      normalized = "DERIVATIVES";
-    }
-    return parseEnum(AssetClass.class, normalized);
-  }
-
-  private static <E extends Enum<E>> E parseEnum(Class<E> enumType, String value) {
-    if (value == null) {
-      return null;
-    }
-    try {
-      return Enum.valueOf(enumType, value.trim().replace(' ', '_').replace('-', '_').toUpperCase(Locale.ROOT));
-    } catch (IllegalArgumentException exception) {
-      return null;
-    }
   }
 
   private static String normalizeTicker(String ticker) {

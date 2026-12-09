@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,17 +22,11 @@ public class AccountRepositoryImpl extends BaseRepositoryImpl<Account, AccountEn
 
   @Override
   public List<Account> findByUserId(UUID userId) {
-    return jpaStreamer.stream(AccountEntity.class)
-      .filter(entity -> userId.equals(entity.getUserId()))
-      .map(mapper::toModel)
-      .toList();
+    return where("e.userId = :userId", Map.of("userId", userId));
   }
 
   @Override
   public Optional<Account> findByIdAndUserId(UUID id, UUID userId) {
-    return jpaStreamer.stream(AccountEntity.class)
-      .filter(entity -> entity.getId().equals(id) && userId.equals(entity.getUserId()))
-      .findFirst()
-      .map(mapper::toModel);
+    return firstWhere("e.id = :id AND e.userId = :userId", Map.of("id", id, "userId", userId), null);
   }
 }

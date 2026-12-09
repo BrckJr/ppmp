@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -22,18 +23,12 @@ public class TransactionRepositoryImpl extends BaseRepositoryImpl<Transaction, T
 
   @Override
   public List<Transaction> findByUserId(UUID userId) {
-    return jpaStreamer.stream(TransactionEntity.class)
-      .filter(entity -> userId.equals(entity.getUserId()))
-      .map(mapper::toModel)
-      .toList();
+    return where("e.userId = :userId", Map.of("userId", userId));
   }
 
   @Override
   public Optional<Transaction> findByIdAndUserId(UUID id, UUID userId) {
-    return jpaStreamer.stream(TransactionEntity.class)
-      .filter(entity -> entity.getId().equals(id) && userId.equals(entity.getUserId()))
-      .findFirst()
-      .map(mapper::toModel);
+    return firstWhere("e.id = :id AND e.userId = :userId", Map.of("id", id, "userId", userId), null);
   }
 
   @Override

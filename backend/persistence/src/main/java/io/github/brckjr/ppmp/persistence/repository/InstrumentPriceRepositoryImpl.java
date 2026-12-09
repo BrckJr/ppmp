@@ -9,8 +9,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.time.LocalDate;
-import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -24,30 +24,23 @@ public class InstrumentPriceRepositoryImpl extends BaseRepositoryImpl<Instrument
 
     @Override
     public List<InstrumentPrice> findByInstrumentId(UUID instrumentId, LocalDate from, LocalDate to) {
-        return jpaStreamer.stream(InstrumentPriceEntity.class)
-            .filter(entity -> entity.getInstrument().getId().equals(instrumentId))
-            .filter(entity -> from == null || !entity.getPriceDate().isBefore(from))
-            .filter(entity -> to == null || !entity.getPriceDate().isAfter(to))
-            .sorted(Comparator.comparing(InstrumentPriceEntity::getPriceDate))
-            .map(mapper::toModel)
-            .toList();
+        // Open bounds are replaced by extreme dates so the query stays a single, index-friendly range scan
+        return where(
+            "e.instrument.id = :instrumentId AND e.priceDate BETWEEN :from AND :to",
+            Map.of("instrumentId", instrumentId, "from", from == null ? LocalDate.of(1900, 1, 1) : from,
+                "to", to == null ? LocalDate.of(9999, 12, 31) : to),
+            "e.priceDate");
     }
 
     @Override
     public Optional<InstrumentPrice> findLatestByInstrumentId(UUID instrumentId) {
-        return jpaStreamer.stream(InstrumentPriceEntity.class)
-            .filter(entity -> entity.getInstrument().getId().equals(instrumentId))
-            .max(Comparator.comparing(InstrumentPriceEntity::getPriceDate))
-            .map(mapper::toModel);
+        return firstWhere("e.instrument.id = :instrumentId", Map.of("instrumentId", instrumentId), "e.priceDate DESC");
     }
 
     @Override
     public Optional<InstrumentPrice> findByInstrumentIdAndDate(UUID instrumentId, LocalDate priceDate) {
-        return jpaStreamer.stream(InstrumentPriceEntity.class)
-            .filter(entity -> entity.getInstrument().getId().equals(instrumentId))
-            .filter(entity -> entity.getPriceDate().equals(priceDate))
-            .findFirst()
-            .map(mapper::toModel);
+        return firstWhere("e.instrument.id = :instrumentId AND e.priceDate = :priceDate",
+            Map.of("instrumentId", instrumentId, "priceDate", priceDate), null);
     }
 
     @Override

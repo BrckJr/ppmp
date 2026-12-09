@@ -44,6 +44,8 @@ class DashboardDtoMapperTest {
     DashboardDto dtoResult = mapper.toDto(domainSummary);
 
     assertThat(dtoResult).isNotNull();
+    assertThat(dtoResult.currency()).isEqualTo(Currency.USD);
+    assertThat(dtoResult.warnings()).containsExactly("No market prices for [X]");
     assertThat(dtoResult.kpis().totalPortfolioValue()).isEqualByComparingTo("10000.00");
     assertThat(dtoResult.kpis().totalPortfolioReturnPct()).isEqualByComparingTo("5.00");
     assertThat(dtoResult.kpis().dailyTotalPortfolioPL()).isEqualByComparingTo("50.00");
@@ -139,7 +141,9 @@ class DashboardDtoMapperTest {
         portfolioValueCurve,
         assetAllocationSlices,
         sectorAllocationSlices,
-        geographicAllocationSlices
+        geographicAllocationSlices,
+        Currency.USD,
+        List.of("No market prices for [X]")
     );
   }
 

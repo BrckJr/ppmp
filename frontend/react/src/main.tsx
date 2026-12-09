@@ -3,16 +3,18 @@ import ReactDOM from "react-dom/client";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { QueryClientProvider } from "@tanstack/react-query";
 import RootLayout from "./routes/__root";
-import DashboardPage from "./routes/dashboard";
-import WatchlistPage from "./routes/watchlist";
-import TransactionsPage from "./routes/transactions";
-import RiskPage from "./routes/risk";
-import PerformancePage from "./routes/performance";
-import HoldingsPage from "./routes/holdings";
-import HoldingsTickerPage from "./routes/holdings_ticker";
 import LoginPage from "./routes/login";
-import MarketDataPage from "./routes/market-data";
-import AccountsPage from "./routes/accounts";
+import {
+  AccountsPage,
+  DashboardPage,
+  HoldingsPage,
+  HoldingsTickerPage,
+  MarketDataPage,
+  PerformancePage,
+  RiskPage,
+  TransactionsPage,
+  WatchlistPage,
+} from "./routes/lazy-pages";
 import { AuthProvider } from "./lib/auth";
 import { queryClient } from "./lib/query-client";
 import "./lib/api-client";
