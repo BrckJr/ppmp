@@ -1,5 +1,6 @@
 package io.github.brckjr.ppmp.persistence.entity;
 
+import io.github.brckjr.ppmp.common.enums.Currency;
 import io.github.brckjr.ppmp.common.enums.UserRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -100,5 +101,18 @@ public class UserEntity extends BaseEntity {
 
     public void setRole(UserRole role) {
         this.role = role;
+    }
+
+    @NotNull
+    @Enumerated(EnumType.STRING)
+    @Column(name = "base_currency", nullable = false, length = 3)
+    private Currency baseCurrency = Currency.EUR;
+
+    public Currency getBaseCurrency() {
+        return baseCurrency;
+    }
+
+    public void setBaseCurrency(Currency baseCurrency) {
+        this.baseCurrency = baseCurrency;
     }
 }

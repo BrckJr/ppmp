@@ -1,0 +1,48 @@
+databaseChangeLog:
+  - changeSet:
+      id: alter-transaction-add-account-fee-tax
+      author: kilian.brickl
+      comment: >
+        Optional account per transaction (accounts with transactions cannot be deleted), plus non-negative fee and
+        tax in the transaction currency. Existing transactions get fee = tax = 0.
+      changes:
+        - addColumn:
+            schemaName: ${ppmp.schema}
+            tableName: transaction
+            columns:
+              - column:
+                  name: account_uuid
+                  type: uuid
+              - column:
+                  name: fee
+                  type: decimal(19,6)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+              - column:
+                  name: tax
+                  type: decimal(19,6)
+                  defaultValueNumeric: 0
+                  constraints:
+                    nullable: false
+        - addForeignKeyConstraint:
+            baseTableSchemaName: ${ppmp.schema}
+            baseTableName: transaction
+            baseColumnNames: account_uuid
+            referencedTableSchemaName: ${ppmp.schema}
+            referencedTableName: account
+            referencedColumnNames: uuid
+            constraintName: fk_transaction_account_id
+            onDelete: RESTRICT
+        - createIndex:
+            schemaName: ${ppmp.schema}
+            tableName: transaction
+            indexName: idx_transaction_account_uuid
+            columns:
+              - column:
+                  name: account_uuid
+        - sql:
+            sql: >
+              ALTER TABLE ${ppmp.schema}.transaction
+              ADD CONSTRAINT chk_transaction_fee_non_negative CHECK (fee >= 0),
+              ADD CONSTRAINT chk_transaction_tax_non_negative CHECK (tax >= 0)

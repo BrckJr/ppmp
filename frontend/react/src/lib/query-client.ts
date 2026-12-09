@@ -15,3 +15,6 @@ function isClientError(error: unknown): boolean {
   const status = (error as { response?: { status?: number }; status?: number })?.response?.status ?? (error as { status?: number })?.status;
   return typeof status === "number" && status >= 400 && status < 500;
 }
+
+/** Shared query keys of data used on several pages. */
+export const ACCOUNTS_QUERY_KEY = ["accounts"] as const;

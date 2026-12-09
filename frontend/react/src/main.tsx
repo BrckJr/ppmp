@@ -12,6 +12,7 @@ import HoldingsPage from "./routes/holdings";
 import HoldingsTickerPage from "./routes/holdings_ticker";
 import LoginPage from "./routes/login";
 import MarketDataPage from "./routes/market-data";
+import AccountsPage from "./routes/accounts";
 import { AuthProvider } from "./lib/auth";
 import { queryClient } from "./lib/query-client";
 import "./lib/api-client";
@@ -34,6 +35,7 @@ ReactDOM.createRoot(rootElement).render(
           <Route path="/watchlist" element={<WatchlistPage />} />
           <Route path="/market-data" element={<MarketDataPage />} />
           <Route path="/transactions" element={<TransactionsPage />} />
+          <Route path="/accounts" element={<AccountsPage />} />
           <Route path="/risk" element={<RiskPage />} />
           <Route path="/performance" element={<PerformancePage />} />
           <Route path="/holdings">

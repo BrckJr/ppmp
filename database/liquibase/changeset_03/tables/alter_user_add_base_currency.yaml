@@ -1,0 +1,16 @@
+databaseChangeLog:
+  - changeSet:
+      id: alter-user-add-base-currency
+      author: kilian.brickl
+      comment: Currency in which the user's wealth is reported
+      changes:
+        - addColumn:
+            schemaName: ${ppmp.schema}
+            tableName: user
+            columns:
+              - column:
+                  name: base_currency
+                  type: varchar(3)
+                  defaultValue: EUR
+                  constraints:
+                    nullable: false

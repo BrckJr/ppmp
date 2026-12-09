@@ -1,0 +1,11 @@
+# Accounts, fees and taxes on transactions, base currency per user
+databaseChangeLog:
+  - include:
+      file: tables/create_account.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: tables/alter_transaction_add_account_fee_tax.yaml
+      relativeToChangelogFile: true
+  - include:
+      file: tables/alter_user_add_base_currency.yaml
+      relativeToChangelogFile: true

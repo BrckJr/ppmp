@@ -1,5 +1,6 @@
 package io.github.brckjr.ppmp.domain.model.shared;
 
+import io.github.brckjr.ppmp.common.enums.Currency;
 import io.github.brckjr.ppmp.common.enums.UserRole;
 import io.github.brckjr.ppmp.domain.model.BaseModel;
 
@@ -11,6 +12,7 @@ import java.util.UUID;
 public class User extends BaseModel {
 
   public static final String STATUS_ACTIVE = "ACTIVE";
+  public static final Currency DEFAULT_BASE_CURRENCY = Currency.EUR;
 
   private final String email;
   private final String username;
@@ -19,10 +21,13 @@ public class User extends BaseModel {
   private final String userStatus;
   private final String passwordHash;
   private final UserRole role;
+  // Currency in which the whole wealth is reported
+  private Currency baseCurrency;
 
   private User(String email, String username, String firstName, String lastName, String userStatus, String passwordHash) {
     super();
     this.role = UserRole.USER;
+    this.baseCurrency = DEFAULT_BASE_CURRENCY;
     this.email = email;
     this.username = username;
     this.firstName = firstName;
@@ -55,9 +60,10 @@ public class User extends BaseModel {
       String lastName,
       String userStatus,
       String passwordHash,
-      UserRole role
+      UserRole role,
+      Currency baseCurrency
   ) {
-    return new User(id, createdAt, updatedAt, email, username, firstName, lastName, userStatus, passwordHash, role);
+    return new User(id, createdAt, updatedAt, email, username, firstName, lastName, userStatus, passwordHash, role, baseCurrency);
   }
 
   private User(
@@ -70,11 +76,13 @@ public class User extends BaseModel {
       String lastName,
       String userStatus,
       String passwordHash,
-      UserRole role
+      UserRole role,
+      Currency baseCurrency
   ) {
     super(id, createdAt, updatedAt);
     // A missing role never grants more than the default
     this.role = role == null ? UserRole.USER : role;
+    this.baseCurrency = baseCurrency == null ? DEFAULT_BASE_CURRENCY : baseCurrency;
     this.email = email;
     this.username = username;
     this.firstName = firstName;
@@ -92,6 +100,11 @@ public class User extends BaseModel {
 
   public boolean isAdmin() {
     return role == UserRole.ADMIN;
+  }
+
+  public void changeBaseCurrency(Currency currency) {
+    this.baseCurrency = Objects.requireNonNull(currency, "Base currency cannot be null");
+    touch();
   }
 
   // --- Getters ---
@@ -129,6 +142,10 @@ public class User extends BaseModel {
 
   public UserRole getRole() {
     return role;
+  }
+
+  public Currency getBaseCurrency() {
+    return baseCurrency;
   }
 
 }
