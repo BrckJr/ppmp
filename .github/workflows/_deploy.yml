@@ -100,14 +100,14 @@ jobs:
 
       # ---- Applications (backend first: it is what the frontend proxies to) ----
       - name: Deploy backend
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.NAME }}-backend
           region: ${{ env.REGION }}
           image: ${{ env.REGISTRY }}/backend:${{ env.TAG }}
 
       - name: Deploy frontend
-        uses: google-github-actions/deploy-cloudrun@v2
+        uses: google-github-actions/deploy-cloudrun@v3
         with:
           service: ${{ env.NAME }}-frontend
           region: ${{ env.REGION }}
